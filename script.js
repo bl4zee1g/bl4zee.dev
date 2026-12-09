@@ -667,6 +667,7 @@ document.addEventListener("DOMContentLoaded", function () {
       albumsPerArtist: stats?.albums_per_artist ?? null,
       topArtists:
         artists?.items.map(({ item }) => ({
+          id: item.id,
           name: item.name,
           plays: item.listen_count,
           image: item.image,
@@ -697,7 +698,23 @@ document.addEventListener("DOMContentLoaded", function () {
     frame.replaceChildren(img);
   };
 
-  const artistLine = (track) => track.artists.map((a) => a.name).join(", ");
+  // Links to a Koito web page (artist, track, ...) on the configured instance.
+  const koitoLink = (path, className, text) => {
+    const a = make("a", className, text);
+    a.href = `${CONFIG.koitoUrl}${path}`;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    return a;
+  };
+  const linkClass = "hover:text-lavender-400 transition-colors";
+  const artistLinks = (track, className) => {
+    const p = make("p", className);
+    track.artists.forEach((artist, i) => {
+      if (i) p.append(", ");
+      p.append(koitoLink(`/artist/${artist.id}`, linkClass, artist.name));
+    });
+    return p;
+  };
 
   // One listen row: cover art (or an empty square), title, artist and time.
   // Multi-artist rows show every artist in full and drop the time, since the names need the room.
@@ -713,14 +730,15 @@ document.addEventListener("DOMContentLoaded", function () {
     const url = coverUrl(track.image);
     if (url) setCover(frame, url, `${track.title} cover`);
     const info = make("div", "min-w-0 flex-1");
+    const title = make("p", "text-[15px] font-semibold truncate");
+    title.append(koitoLink(`/track/${track.id}`, linkClass, track.title));
     info.append(
-      make("p", "text-[15px] font-semibold truncate", track.title),
-      make(
-        "p",
+      title,
+      artistLinks(
+        track,
         multiArtist
           ? "text-gray-400 text-sm"
           : "text-gray-400 text-sm truncate",
-        artistLine(track),
       ),
     );
     li.append(info);
@@ -860,9 +878,14 @@ document.addEventListener("DOMContentLoaded", function () {
           );
           const url = coverUrl(artist.image);
           if (url) setCover(frame, url, `${artist.name} artwork`);
+          const name = koitoLink(
+            `/artist/${artist.id}`,
+            `min-w-0 flex-1 truncate ${linkClass}`,
+            artist.name,
+          );
           li.append(
             frame,
-            make("span", "min-w-0 flex-1 truncate", artist.name),
+            name,
             make(
               "span",
               "text-gray-500 text-sm shrink-0",
@@ -915,9 +938,11 @@ document.addEventListener("DOMContentLoaded", function () {
         attachSpinner(heading);
 
         const info = make("div", "min-w-0 flex-1");
+        const title = make("p", "text-[15px] font-semibold truncate");
+        title.append(koitoLink(`/track/${track.id}`, linkClass, track.title));
         info.append(
-          make("p", "text-[15px] font-semibold truncate", track.title),
-          make("p", "text-gray-400 text-sm truncate", artistLine(track)),
+          title,
+          artistLinks(track, "text-gray-400 text-sm truncate"),
         );
         progress = null;
         const durationMs = track.duration * 1000;
