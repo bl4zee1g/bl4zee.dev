@@ -7,7 +7,7 @@ const CONFIG = {
   statusPageUrl: "https://status.bl4zee.dev",
   koitoUrl: "https://koito.bl4zee.dev",
   scrobbleUser: "bl4zee",
-  scrobbleAvatar: "https://femboy.beauty/HDvVlX",
+  scrobbleAvatar: "https://bhop.ing/u/jorBDR.webp",
 };
 
 document.addEventListener("DOMContentLoaded", function () {
