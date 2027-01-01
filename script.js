@@ -1172,7 +1172,7 @@ document.addEventListener("DOMContentLoaded", function () {
           const li = make("li", "flex items-center gap-4");
           const frame = make(
             "a",
-            "w-[104px] h-[40px] rounded-lg border border-gray-700/50 bg-gray-800/50 shrink-0 overflow-hidden block",
+            "w-[88px] h-[33px] rounded-lg border border-gray-700/50 bg-gray-800/50 shrink-0 overflow-hidden block",
           );
           frame.href = storeUrl;
           frame.target = "_blank";
@@ -1181,12 +1181,16 @@ document.addEventListener("DOMContentLoaded", function () {
             const img = make("img", "w-full h-full object-cover");
             img.src = review.cover;
             img.alt = `${review.game ?? "Game"} cover`;
-            img.width = 104;
-            img.height = 40;
+            img.width = 88;
+            img.height = 33;
             img.loading = "lazy";
             frame.append(img);
           }
           const info = make("div", "min-w-0 flex-1");
+          const titleRow = make(
+            "div",
+            "flex items-baseline justify-between gap-2",
+          );
           const title = make("p", "text-[15px] font-semibold truncate");
           const gameLink = make(
             "a",
@@ -1197,15 +1201,6 @@ document.addEventListener("DOMContentLoaded", function () {
           gameLink.target = "_blank";
           gameLink.rel = "noopener noreferrer";
           title.append(gameLink);
-          const meta = [
-            review.recommended ? "Recommended" : "Not recommended",
-            review.hours == null
-              ? null
-              : `${review.hours.toLocaleString()} hrs on record`,
-          ]
-            .filter(Boolean)
-            .join(" · ");
-          info.append(title, make("p", "text-gray-400 text-sm truncate", meta));
           const when = review.posted
             ? new Date(review.posted).toLocaleDateString("en-US", {
                 month: "short",
@@ -1214,11 +1209,20 @@ document.addEventListener("DOMContentLoaded", function () {
                 timeZone: "UTC",
               })
             : "";
-          li.append(
-            frame,
-            info,
-            make("p", "text-gray-400 text-sm shrink-0 text-right", when),
+          titleRow.append(
+            title,
+            make("span", "text-gray-400 text-sm shrink-0", when),
           );
+          const meta = [
+            review.recommended ? "Recommended" : "Not recommended",
+            review.hours == null
+              ? null
+              : `${review.hours.toLocaleString()} hrs on record`,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          info.append(titleRow, make("p", "text-gray-400 text-sm truncate", meta));
+          li.append(frame, info);
           list.append(li);
         }
         right.append(list);
