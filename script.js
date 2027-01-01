@@ -1027,7 +1027,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const level = data.level ?? null;
 
       // Left: profile and totals
-      const left = make("div", "flex flex-col gap-4");
+      const left = make("div", "flex flex-col justify-between gap-4");
       const header = make("div", "flex items-center gap-5");
       const avatarWrap = make("div", "relative w-20 h-20 shrink-0");
       const avatar = make(
