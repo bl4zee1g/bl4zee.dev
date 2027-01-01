@@ -1001,8 +1001,8 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   };
 
-  // now-playing is polled every 5s. The panel reloads only when the track or its start time changes.
-  const refreshNowPlaying = async () => {
+  // Reload the listening panel. Without force it only reloads when the track or its start changes.
+  const refreshNowPlaying = async (force = false) => {
     pollSpinner.classList.remove("hidden");
     try {
       let np;
@@ -1014,12 +1014,65 @@ document.addEventListener("DOMContentLoaded", function () {
         np = { currently_playing: false };
       }
       const key = nowPlayingKey(np);
-      if (key === lastNowPlayingKey) return;
+      if (!force && key === lastNowPlayingKey) return;
       lastNowPlayingKey = key;
       await loadListening(np.currently_playing ? np : null);
     } finally {
       pollSpinner.classList.add("hidden");
     }
+  };
+
+  // Kebab pushes INIT_STATE / PRESENCE_UPDATE over a Lanyard-style WebSocket.
+  let listeningSocket = null;
+  let listeningHeartbeat = null;
+  let listeningReconnectTimer = null;
+  const connectListeningSocket = () => {
+    clearTimeout(listeningReconnectTimer);
+    const url = `${CONFIG.koitoUrl.replace(/^http/, "ws")}/apis/web/v1/socket`;
+    try {
+      listeningSocket = new WebSocket(url);
+    } catch (e) {
+      listeningReconnectTimer = setTimeout(connectListeningSocket, 5000);
+      return;
+    }
+    listeningSocket.onmessage = (event) => {
+      let msg;
+      try {
+        msg = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      if (msg.op === 1) {
+        clearInterval(listeningHeartbeat);
+        const interval = Math.max(
+          5000,
+          Number(msg.d?.heartbeat_interval) || 30000,
+        );
+        listeningHeartbeat = setInterval(() => {
+          if (listeningSocket?.readyState === WebSocket.OPEN) {
+            listeningSocket.send(JSON.stringify({ op: 3 }));
+          }
+        }, interval);
+        return;
+      }
+      if (
+        msg.op === 0 &&
+        (msg.t === "INIT_STATE" || msg.t === "PRESENCE_UPDATE")
+      ) {
+        refreshNowPlaying(true);
+      }
+    };
+    listeningSocket.onclose = () => {
+      clearInterval(listeningHeartbeat);
+      listeningHeartbeat = null;
+      listeningSocket = null;
+      listeningReconnectTimer = setTimeout(connectListeningSocket, 5000);
+    };
+    listeningSocket.onerror = () => {
+      try {
+        listeningSocket?.close();
+      } catch {}
+    };
   };
   // Steam: live snapshot from the homelab steambot API.
   let steamResizeObserver = null;
@@ -1494,7 +1547,7 @@ document.addEventListener("DOMContentLoaded", function () {
   };
 
   refreshNowPlaying();
-  setInterval(refreshNowPlaying, 5 * 1000);
+  connectListeningSocket();
   loadSteam();
   if (typeof EventSource !== "undefined") {
     let steamEvents = null;
