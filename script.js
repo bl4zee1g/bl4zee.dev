@@ -1083,7 +1083,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (profile.currentGame) {
         const playing = make(
           "p",
-          "text-gray-300 text-[13px] leading-snug truncate mt-1",
+          "text-gray-300 text-sm leading-snug line-clamp-2 mt-2",
           `Playing ${profile.currentGame}`,
         );
         playing.title = `Playing ${profile.currentGame}`;
@@ -1093,7 +1093,9 @@ document.addEventListener("DOMContentLoaded", function () {
       if (badge) {
         const badgeLink = make(
           "a",
-          "flex w-full items-center gap-3 mt-3 rounded-xl border border-gray-700/50 bg-gray-800/40 px-3 py-2.5 text-base text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
+          `flex w-full items-center gap-3 ${
+            profile.currentGame ? "mt-2" : "mt-3"
+          } rounded-xl border border-gray-700/50 bg-gray-800/40 px-3 py-2.5 text-base text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors`,
         );
         if (badge.url) {
           badgeLink.href = badge.url;
@@ -1131,7 +1133,7 @@ document.addEventListener("DOMContentLoaded", function () {
           })
         : "—";
       const statList = (rows) => {
-        const dl = make("dl", "flex flex-1 flex-col justify-between gap-3");
+        const dl = make("dl", "flex flex-1 flex-col justify-between gap-2");
         for (const [label, value] of rows) {
           const row = make("div", "grid grid-cols-2 items-baseline gap-x-8");
           row.append(
