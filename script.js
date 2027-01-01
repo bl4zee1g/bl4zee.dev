@@ -1027,7 +1027,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const level = data.level ?? null;
 
       // Left: profile and totals
-      const left = make("div", "flex flex-col justify-between gap-4");
+      const left = make("div", "flex flex-col gap-4");
       const header = make("div", "flex items-center gap-5");
       const avatarWrap = make("div", "relative w-20 h-20 shrink-0");
       const avatar = make(
@@ -1086,7 +1086,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (badge) {
         const badgeLink = make(
           "a",
-          "flex w-fit max-w-full items-center gap-2 mt-4 rounded-lg border border-gray-700/50 bg-gray-800/40 px-2.5 py-1.5 text-[15px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
+          "flex w-full items-center gap-2 mt-4 rounded-lg border border-gray-700/50 bg-gray-800/40 px-2.5 py-1.5 text-[15px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
         );
         if (badge.url) {
           badgeLink.href = badge.url;
@@ -1108,7 +1108,7 @@ document.addEventListener("DOMContentLoaded", function () {
           badgeLink.append(
             make(
               "span",
-              "text-gray-500 text-xs shrink-0",
+              "text-gray-500 text-xs shrink-0 ml-auto",
               `${badge.xp.toLocaleString()} XP`,
             ),
           );
@@ -1123,17 +1123,23 @@ document.addEventListener("DOMContentLoaded", function () {
             timeZone: "UTC",
           })
         : "—";
-      const statSection = (title, rows) => {
-        const section = make("div");
-        if (title) section.append(make("h3", "font-display font-semibold mb-2", title));
-        section.append(statGrid(rows));
-        return section;
+      const statList = (rows) => {
+        const dl = make("dl", "flex flex-1 flex-col justify-between gap-3");
+        for (const [label, value] of rows) {
+          const row = make("div", "grid grid-cols-2 items-baseline gap-x-8");
+          row.append(
+            make("dt", "text-gray-400 text-sm", label),
+            make("dd", "font-display font-semibold text-xl", value),
+          );
+          dl.append(row);
+        }
+        return dl;
       };
       const group = data.favoriteGroup;
       if (group) {
         const groupLink = make(
           "a",
-          "flex w-fit max-w-full items-center gap-2 mt-2 rounded-lg border border-gray-700/50 bg-gray-800/40 px-2.5 py-1.5 text-sm text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
+          "flex w-full items-center gap-2 mt-2 rounded-lg border border-gray-700/50 bg-gray-800/40 px-2.5 py-1.5 text-sm text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
         );
         if (group.url) {
           groupLink.href = group.url;
@@ -1155,21 +1161,17 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       left.append(
         head,
-        statSection(null, [
+        statList([
+          ["Member since", memberSince],
+          ["Location", profile.location ?? "—"],
           ["Games", shown(stats.games)],
           ["Badges", shown(stats.badges)],
           ["Level", shown(level)],
           ["Friends", shown(stats.friends)],
-        ]),
-        statSection("Community", [
           ["Screenshots", shown(stats.screenshots)],
           ["Videos", shown(stats.videos)],
           ["Reviews", shown(stats.reviews)],
           ["Groups", shown(stats.groups)],
-        ]),
-        statSection("Profile", [
-          ["Member since", memberSince],
-          ["Location", profile.location ?? "—"],
         ]),
       );
 
