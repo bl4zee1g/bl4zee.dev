@@ -1467,9 +1467,7 @@ document.addEventListener("DOMContentLoaded", function () {
           steamShowError();
         }
       });
-      steamEvents.addEventListener("unavailable", () => steamShowError());
-      steamEvents.onerror = () => {
-        steamShowError();
+      const reconnectSteamEvents = () => {
         if (steamEvents) {
           steamEvents.close();
           steamEvents = null;
@@ -1480,6 +1478,14 @@ document.addEventListener("DOMContentLoaded", function () {
             connectSteamEvents();
           }, 3000);
         }
+      };
+      steamEvents.addEventListener("unavailable", () => {
+        steamShowError();
+        reconnectSteamEvents();
+      });
+      steamEvents.onerror = () => {
+        steamShowError();
+        reconnectSteamEvents();
       };
     };
     connectSteamEvents();
