@@ -784,13 +784,6 @@ document.addEventListener("DOMContentLoaded", function () {
     np?.currently_playing
       ? `${np.track.id}|${nowPlayingStart(np) ?? ""}`
       : null;
-  // Small spinner shown during each now-playing poll. It sits on the current heading.
-  const pollSpinner = make(
-    "span",
-    "hidden w-3 h-3 border-2 border-lavender-400 border-t-transparent rounded-full animate-spin",
-  );
-  const attachSpinner = (host) => host.append(pollSpinner);
-
   // Renders the whole panel from fresh data. Runs on load and whenever the now-playing key changes.
   const loadListening = async (np) => {
     const box = document.getElementById("listening-stats");
@@ -946,7 +939,6 @@ document.addEventListener("DOMContentLoaded", function () {
           make("span", "w-2 h-2 rounded-full bg-lavender-400 animate-pulse"),
           "Now playing",
         );
-        attachSpinner(heading);
 
         const info = make("div", "min-w-0 flex-1");
         const title = make("p", "text-[15px] font-semibold truncate");
@@ -992,7 +984,6 @@ document.addEventListener("DOMContentLoaded", function () {
       clearInterval(progressTimer);
       progressTimer = setInterval(updateProgress, 1000);
       renderNowPlaying(np);
-      if (!np) attachSpinner(recentHeading);
     } catch (e) {
       console.warn("Failed to load Koito data:", e);
       box.replaceChildren(
@@ -1003,23 +994,18 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Reload the listening panel. Without force it only reloads when the track or its start changes.
   const refreshNowPlaying = async (force = false) => {
-    pollSpinner.classList.remove("hidden");
+    let np;
     try {
-      let np;
-      try {
-        np = await koitoCall("/now-playing");
-      } catch (e) {
-        // Treat a failed poll as nothing playing, so the first render still happens.
-        console.warn("Failed to load now playing:", e);
-        np = { currently_playing: false };
-      }
-      const key = nowPlayingKey(np);
-      if (!force && key === lastNowPlayingKey) return;
-      lastNowPlayingKey = key;
-      await loadListening(np.currently_playing ? np : null);
-    } finally {
-      pollSpinner.classList.add("hidden");
+      np = await koitoCall("/now-playing");
+    } catch (e) {
+      // Treat a failed poll as nothing playing, so the first render still happens.
+      console.warn("Failed to load now playing:", e);
+      np = { currently_playing: false };
     }
+    const key = nowPlayingKey(np);
+    if (!force && key === lastNowPlayingKey) return;
+    lastNowPlayingKey = key;
+    await loadListening(np.currently_playing ? np : null);
   };
 
   // Kebab pushes INIT_STATE / PRESENCE_UPDATE over a Lanyard-style WebSocket.
@@ -1079,6 +1065,7 @@ document.addEventListener("DOMContentLoaded", function () {
   const steamShowError = () => {
     const box = document.getElementById("steam-stats");
     if (!box) return;
+    box.style.backgroundImage = "";
     box.replaceChildren(
       make(
         "p",
@@ -1118,6 +1105,14 @@ document.addEventListener("DOMContentLoaded", function () {
       const stats = data.stats ?? {};
       const level = data.level ?? null;
       const levelBadge = data.levelBadge ?? null;
+      if (profile.background) {
+        box.style.backgroundImage = `linear-gradient(135deg, rgba(15, 23, 42, 0.72), rgba(17, 24, 39, 0.82)), url("${profile.background}")`;
+        box.style.backgroundSize = "cover";
+        box.style.backgroundPosition = "center";
+        box.style.backgroundRepeat = "no-repeat";
+      } else {
+        box.style.backgroundImage = "";
+      }
 
       // Left: profile and totals
       const left = make("div", "flex flex-col gap-4");
@@ -1514,9 +1509,27 @@ document.addEventListener("DOMContentLoaded", function () {
           ]
             .filter(Boolean)
             .join(" · ");
-          body.append(
-            make("p", "text-gray-300 text-[13px] truncate", meta),
+          const metaRow = make("div", "flex items-end justify-between gap-2");
+          metaRow.append(
+            make("p", "text-gray-300 text-[13px] truncate min-w-0", meta),
           );
+          const achievements = play.achievements;
+          if (achievements && achievements.total > 0) {
+            const ach = make(
+              "span",
+              "flex items-center gap-1 text-gray-200 text-[12px] shrink-0 leading-none",
+            );
+            const icon = make("img", "w-3 h-3 opacity-80");
+            icon.src = "https://cdn.simpleicons.org/steam/ffffff";
+            icon.alt = "";
+            icon.width = 12;
+            icon.height = 12;
+            icon.loading = "lazy";
+            ach.append(icon, `${achievements.achieved}/${achievements.total}`);
+            ach.title = `${achievements.achieved} of ${achievements.total} achievements`;
+            metaRow.append(ach);
+          }
+          body.append(metaRow);
           card.append(body);
           const li = make("li");
           li.append(card);
