@@ -164,6 +164,37 @@ def parse_featured_badge(page):
     }
 
 
+def parse_favorite_group(page):
+    name = re.search(
+        r'<a class="favoritegroup_name" href="([^"]+)">(.*?)</a>', page, re.S
+    )
+    if not name:
+        return None
+    url = name.group(1)
+    host = urllib.parse.urlparse(url).hostname or ""
+    avatar = re.search(
+        r'<div class="favoritegroup_avatar">\s*<a[^>]*>\s*<img[^>]*src="([^"]+)"',
+        page,
+        re.S,
+    )
+    avatar_url = avatar.group(1) if avatar else None
+    return {
+        "name": plain(name.group(2)),
+        "url": (
+            url
+            if url.startswith("https://")
+            and (
+                host == "steamcommunity.com"
+                or host.endswith(".steamcommunity.com")
+            )
+            else None
+        ),
+        "avatar": (
+            avatar_url if avatar_url and is_steamstatic(avatar_url) else None
+        ),
+    }
+
+
 class CommentParts(HTMLParser):
     """Turn a Steam comment's HTML into safe text and emoticon image parts."""
 
@@ -352,6 +383,7 @@ def main():
         raise RuntimeError("profile game/badge counts not found")
     level = parse_level(profile_page)
     featured_badge = parse_featured_badge(profile_page)
+    favorite_group = parse_favorite_group(profile_page)
     profile["avatarFrame"] = parse_avatar_frame(profile_page)
     comments, comment_count = parse_comments(profile_page)
     if comment_count and len(comments) < COMMENTS_SHOWN:
@@ -410,6 +442,7 @@ def main():
         "profile": profile,
         "level": level,
         "featuredBadge": featured_badge,
+        "favoriteGroup": favorite_group,
         "stats": {
             key: counts.get(key)
             for key in (

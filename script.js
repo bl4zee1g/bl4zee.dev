@@ -1125,15 +1125,37 @@ document.addEventListener("DOMContentLoaded", function () {
         : "—";
       const statSection = (title, rows) => {
         const section = make("div");
-        section.append(
-          make("h3", "font-display font-semibold mb-2", title),
-          statGrid(rows),
-        );
+        if (title) section.append(make("h3", "font-display font-semibold mb-2", title));
+        section.append(statGrid(rows));
         return section;
       };
+      const group = data.favoriteGroup;
+      if (group) {
+        const groupLink = make(
+          "a",
+          "flex w-fit max-w-full items-center gap-2 mt-2 rounded-lg border border-gray-700/50 bg-gray-800/40 px-2.5 py-1.5 text-sm text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
+        );
+        if (group.url) {
+          groupLink.href = group.url;
+          groupLink.target = "_blank";
+          groupLink.rel = "noopener noreferrer";
+        }
+        groupLink.title = `Favorite group: ${group.name}`;
+        if (group.avatar) {
+          const img = make("img", "w-6 h-6 rounded-md object-cover shrink-0");
+          img.src = group.avatar;
+          img.alt = `${group.name} avatar`;
+          img.width = 24;
+          img.height = 24;
+          img.loading = "lazy";
+          groupLink.append(img);
+        }
+        groupLink.append(make("span", "min-w-0 truncate", group.name));
+        head.append(groupLink);
+      }
       left.append(
         head,
-        statSection("All time", [
+        statSection(null, [
           ["Games", shown(stats.games)],
           ["Badges", shown(stats.badges)],
           ["Level", shown(level)],
@@ -1281,7 +1303,10 @@ document.addEventListener("DOMContentLoaded", function () {
         middle.append(make("p", "text-gray-400", "No comments yet"));
       } else {
         setCommentCount(comments.length);
-        const list = make("ol", "flex flex-col gap-3");
+        const list = make(
+          "ol",
+          "flex flex-col justify-between flex-1 gap-3",
+        );
         for (const comment of comments) list.append(commentItem(comment));
         middle.append(list);
       }
