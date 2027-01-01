@@ -1176,35 +1176,45 @@ document.addEventListener("DOMContentLoaded", function () {
           make("p", "text-gray-400", "No plays in the last 2 weeks"),
         );
       } else {
-        const list = make("ul", "flex flex-col justify-between flex-1");
+        const list = make("ul", "flex flex-col gap-3");
         for (const play of plays) {
           const storeUrl = `https://store.steampowered.com/app/${play.appId}/`;
-          const li = make("li", "flex items-center gap-4");
-          const frame = make(
-            "a",
-            "w-[96px] h-[45px] rounded-lg border border-gray-700/50 bg-gray-800/50 shrink-0 overflow-hidden block",
-          );
-          frame.href = storeUrl;
-          frame.target = "_blank";
-          frame.rel = "noopener noreferrer";
-          if (play.cover) {
-            const img = make("img", "w-full h-full object-cover");
-            img.src = play.cover;
-            img.alt = `${play.game ?? "Game"} artwork`;
-            img.width = 96;
-            img.height = 45;
-            img.loading = "lazy";
-            frame.append(img);
-          }
-          const info = make("div", "min-w-0 flex-1");
-          const title = make("p", "text-[15px] font-semibold truncate");
           const gameName = play.game ?? `App ${play.appId}`;
-          const gameLink = make("a", linkClass, gameName);
-          gameLink.href = storeUrl;
-          gameLink.target = "_blank";
-          gameLink.rel = "noopener noreferrer";
-          gameLink.title = gameName;
-          title.append(gameLink);
+          const card = make(
+            "a",
+            "group relative block w-full h-[112px] rounded-xl border border-gray-700/50 bg-gray-800/50 overflow-hidden hover:border-lavender-400/60 transition-colors",
+          );
+          card.href = storeUrl;
+          card.target = "_blank";
+          card.rel = "noopener noreferrer";
+          card.title = gameName;
+          if (play.cover) {
+            const img = make(
+              "img",
+              "absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105",
+            );
+            img.src = play.cover;
+            img.alt = `${gameName} banner`;
+            img.width = 460;
+            img.height = 215;
+            img.loading = "lazy";
+            card.append(img);
+          }
+          card.append(
+            make(
+              "div",
+              "absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/15",
+            ),
+          );
+          const body = make("div", "absolute inset-x-0 bottom-0 p-3");
+          body.style.textShadow = "0 1px 3px rgba(0, 0, 0, 0.85)";
+          body.append(
+            make(
+              "p",
+              "text-[15px] font-semibold text-gray-50 truncate",
+              gameName,
+            ),
+          );
           const recent = playtime(play.playtime2Weeks);
           const total = playtime(play.playtimeForever);
           const meta = [
@@ -1213,8 +1223,12 @@ document.addEventListener("DOMContentLoaded", function () {
           ]
             .filter(Boolean)
             .join(" · ");
-          info.append(title, make("p", "text-gray-400 text-sm truncate", meta));
-          li.append(frame, info);
+          body.append(
+            make("p", "text-gray-300 text-[13px] truncate", meta),
+          );
+          card.append(body);
+          const li = make("li");
+          li.append(card);
           list.append(li);
         }
         right.append(list);
