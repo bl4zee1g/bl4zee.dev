@@ -1027,7 +1027,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const level = data.level ?? null;
 
       // Left: profile and totals
-      const left = make("div", "flex flex-col justify-between");
+      const left = make("div", "flex flex-col gap-4");
       const header = make("div", "flex items-center gap-5");
       const avatarWrap = make("div", "relative w-20 h-20 shrink-0");
       const avatar = make(
@@ -1173,102 +1173,150 @@ document.addEventListener("DOMContentLoaded", function () {
         "div",
         "flex items-baseline justify-between gap-3 mb-3",
       );
-      commentsHeading.append(
-        make("h3", "font-display font-semibold", "Recent comments"),
-        make(
-          "span",
-          "text-gray-500 text-xs shrink-0",
-          data.commentCount
-            ? `latest ${comments.length} of ${data.commentCount.toLocaleString()}`
-            : `latest ${comments.length}`,
-        ),
+      const commentsTitle = make(
+        "a",
+        `font-display font-semibold ${linkClass}`,
+        "Recent comments",
       );
+      commentsTitle.href = `${CONFIG.steamProfileUrl}/allcomments`;
+      commentsTitle.target = "_blank";
+      commentsTitle.rel = "noopener noreferrer";
+      const countLabel = make("span", "text-gray-500 text-xs shrink-0");
+      commentsHeading.append(commentsTitle, countLabel);
       middle.append(commentsHeading);
       const truncWatches = [];
+      const measureComments = () => {
+        for (const item of truncWatches) item.more.classList.add("hidden");
+        for (const item of truncWatches) {
+          if (item.text.scrollWidth > item.text.clientWidth + 1) {
+            item.more.classList.remove("hidden");
+          }
+        }
+      };
+      const setCommentCount = (visible) => {
+        countLabel.textContent = data.commentCount
+          ? `latest ${visible} of ${data.commentCount.toLocaleString()}`
+          : `latest ${visible}`;
+      };
+      const commentItem = (comment) => {
+        const li = make("li", "flex gap-3");
+        const avatarLink = make(
+          "a",
+          "w-8 h-8 rounded-full border border-gray-700/50 bg-gray-800/50 shrink-0 overflow-hidden block",
+        );
+        if (comment.authorUrl) {
+          avatarLink.href = comment.authorUrl;
+          avatarLink.target = "_blank";
+          avatarLink.rel = "noopener noreferrer";
+        }
+        if (comment.avatar) {
+          const img = make("img", "w-full h-full object-cover");
+          img.src = comment.avatar;
+          img.alt = `${comment.author} avatar`;
+          img.width = 32;
+          img.height = 32;
+          img.loading = "lazy";
+          avatarLink.append(img);
+        }
+        const info = make("div", "min-w-0 flex-1");
+        const top = make("div", "flex items-baseline justify-between gap-2");
+        const author = make(
+          "a",
+          `text-[13px] font-semibold truncate ${linkClass}`,
+          comment.author,
+        );
+        if (comment.authorUrl) {
+          author.href = comment.authorUrl;
+          author.target = "_blank";
+          author.rel = "noopener noreferrer";
+        }
+        const when = make(
+          "span",
+          "text-gray-500 text-xs shrink-0",
+          timeAgo(comment.time),
+        );
+        if (comment.time) {
+          when.title = new Date(comment.time).toLocaleString("en-US", {
+            dateStyle: "medium",
+            timeStyle: "short",
+            timeZone: "UTC",
+          });
+        }
+        top.append(author, when);
+        const textRow = make("div", "flex items-baseline gap-1 min-w-0");
+        const text = make(
+          "p",
+          "text-gray-300 text-[13px] leading-snug overflow-hidden whitespace-nowrap min-w-0",
+        );
+        for (const part of comment.parts ?? []) {
+          if (part.type === "emoticon") {
+            const img = make(
+              "img",
+              "inline-block h-[18px] w-auto align-[-3px]",
+            );
+            img.src = part.src;
+            img.alt = part.alt ?? "";
+            img.loading = "lazy";
+            text.append(img);
+          } else if (part.text) {
+            text.append(document.createTextNode(part.text));
+          }
+        }
+        const more = make(
+          "span",
+          "hidden text-gray-500 text-xs shrink-0",
+          "…",
+        );
+        more.title = "Comment continues on Steam";
+        textRow.append(text, more);
+        truncWatches.push({ text, more });
+        info.append(top, textRow);
+        li.append(avatarLink, info);
+        return li;
+      };
       if (!comments.length) {
+        setCommentCount(0);
         middle.append(make("p", "text-gray-400", "No comments yet"));
       } else {
-        const list = make("ol", "flex flex-col justify-between flex-1 gap-3");
-        for (const comment of comments) {
-          const li = make("li", "flex gap-3");
-          const avatarLink = make(
-            "a",
-            "w-8 h-8 rounded-full border border-gray-700/50 bg-gray-800/50 shrink-0 overflow-hidden block",
-          );
-          if (comment.authorUrl) {
-            avatarLink.href = comment.authorUrl;
-            avatarLink.target = "_blank";
-            avatarLink.rel = "noopener noreferrer";
+        const commentStep = 6;
+        let visible = 0;
+        const list = make("ol", "flex flex-col gap-3");
+        const footer = make("div", "mt-4");
+        const moreBtn = make(
+          "button",
+          "flex w-full items-center justify-center rounded-lg border border-gray-700/50 bg-gray-800/40 px-3 py-2 text-sm text-gray-300 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
+          "Load more comments",
+        );
+        moreBtn.type = "button";
+        const syncFooter = () => {
+          if (visible < comments.length) {
+            footer.replaceChildren(moreBtn);
+          } else if (data.commentCount && data.commentCount > visible) {
+            const link = make(
+              "a",
+              "flex w-full items-center justify-center rounded-lg border border-gray-700/50 bg-gray-800/40 px-3 py-2 text-sm text-gray-400 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
+              "View older comments on Steam",
+            );
+            link.href = `${CONFIG.steamProfileUrl}/allcomments`;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            footer.replaceChildren(link);
+          } else {
+            footer.remove();
           }
-          if (comment.avatar) {
-            const img = make("img", "w-full h-full object-cover");
-            img.src = comment.avatar;
-            img.alt = `${comment.author} avatar`;
-            img.width = 32;
-            img.height = 32;
-            img.loading = "lazy";
-            avatarLink.append(img);
-          }
-          const info = make("div", "min-w-0 flex-1");
-          const top = make("div", "flex items-baseline justify-between gap-2");
-          const author = make(
-            "a",
-            `text-[13px] font-semibold truncate ${linkClass}`,
-            comment.author,
-          );
-          if (comment.authorUrl) {
-            author.href = comment.authorUrl;
-            author.target = "_blank";
-            author.rel = "noopener noreferrer";
-          }
-          const when = make(
-            "span",
-            "text-gray-500 text-xs shrink-0",
-            timeAgo(comment.time),
-          );
-          if (comment.time) {
-            when.title = new Date(comment.time).toLocaleString("en-US", {
-              dateStyle: "medium",
-              timeStyle: "short",
-              timeZone: "UTC",
-            });
-          }
-          top.append(author, when);
-          const textRow = make(
-            "div",
-            "flex items-baseline gap-1 min-w-0",
-          );
-          const text = make(
-            "p",
-            "text-gray-300 text-[13px] leading-snug overflow-hidden whitespace-nowrap min-w-0",
-          );
-          for (const part of comment.parts ?? []) {
-            if (part.type === "emoticon") {
-              const img = make(
-                "img",
-                "inline-block h-[18px] w-auto align-[-3px]",
-              );
-              img.src = part.src;
-              img.alt = part.alt ?? "";
-              img.loading = "lazy";
-              text.append(img);
-            } else if (part.text) {
-              text.append(document.createTextNode(part.text));
-            }
-          }
-          const more = make(
-            "span",
-            "hidden text-gray-500 text-xs shrink-0",
-            "…",
-          );
-          more.title = "Comment continues on Steam";
-          textRow.append(text, more);
-          truncWatches.push({ text, more });
-          info.append(top, textRow);
-          li.append(avatarLink, info);
-          list.append(li);
-        }
-        middle.append(list);
+        };
+        const showMore = () => {
+          const next = comments.slice(visible, visible + commentStep);
+          if (!next.length) return;
+          for (const comment of next) list.append(commentItem(comment));
+          visible += next.length;
+          setCommentCount(visible);
+          syncFooter();
+          measureComments();
+        };
+        moreBtn.addEventListener("click", showMore);
+        middle.append(list, footer);
+        showMore();
       }
 
       // Right: currently playing (when in-game) above recent plays
@@ -1367,14 +1415,6 @@ document.addEventListener("DOMContentLoaded", function () {
       box.replaceChildren(left, middle, right);
 
       // Show a trailing ellipsis only for comments clipped on the one line.
-      const measureComments = () => {
-        for (const item of truncWatches) item.more.classList.add("hidden");
-        for (const item of truncWatches) {
-          if (item.text.scrollWidth > item.text.clientWidth + 1) {
-            item.more.classList.remove("hidden");
-          }
-        }
-      };
       measureComments();
       if (typeof requestAnimationFrame === "function") {
         requestAnimationFrame(measureComments);

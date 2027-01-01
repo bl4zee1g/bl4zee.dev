@@ -35,6 +35,7 @@ UA = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
+COMMENTS_SHOWN = 30
 RECENT_PLAYS_SHOWN = 4
 
 
@@ -204,14 +205,11 @@ class CommentParts(HTMLParser):
         return self.parts
 
 
-def parse_comments(page):
-    count_match = re.search(
-        r'"commentthreadid":"\d+","total_count":(\d+)', page
-    )
-    total = int(count_match.group(1)) if count_match else None
+def parse_comment_blocks(markup):
     comments = []
     blocks = re.split(
-        r'(?=<div[^>]*class="commentthread_comment responsive_body_text)', page
+        r'(?=<div[^>]*class="commentthread_comment responsive_body_text)',
+        markup,
     )[1:]
     for block in blocks:
         author = re.search(
@@ -258,7 +256,15 @@ def parse_comments(page):
                 "parts": parser.result(),
             }
         )
-    return comments, total
+    return comments
+
+
+def parse_comments(page):
+    count_match = re.search(
+        r'"commentthreadid":"\d+","total_count":(\d+)', page
+    )
+    total = int(count_match.group(1)) if count_match else None
+    return parse_comment_blocks(page), total
 
 
 def normalize_date(value):
@@ -348,6 +354,28 @@ def main():
     featured_badge = parse_featured_badge(profile_page)
     profile["avatarFrame"] = parse_avatar_frame(profile_page)
     comments, comment_count = parse_comments(profile_page)
+    if comment_count and len(comments) < COMMENTS_SHOWN:
+        try:
+            want = min(COMMENTS_SHOWN, comment_count) - len(comments)
+            query = urllib.parse.urlencode(
+                {"start": len(comments), "count": want, "l": "english"}
+            )
+            data = json.loads(
+                fetch(
+                    "https://steamcommunity.com/comment/Profile/"
+                    f"render/{profile['steamId64']}/?{query}"
+                )
+            )
+            if data.get("success"):
+                comments.extend(
+                    parse_comment_blocks(data.get("comments_html") or "")
+                )
+                comment_count = data.get("total_count", comment_count)
+        except Exception as e:
+            print(
+                f"warning: extra comments fetch failed: {e}",
+                file=sys.stderr,
+            )
 
     key = steam_api_key()
     if not key:
