@@ -1068,15 +1068,17 @@ document.addEventListener("DOMContentLoaded", function () {
       name.href = CONFIG.steamProfileUrl;
       name.target = "_blank";
       name.rel = "noopener noreferrer";
-      const statusText =
-        profile.onlineState === "in-game"
-          ? "In-game"
-          : profile.onlineState === "online"
-            ? "Online"
-            : "Offline";
-      const subtitle =
-        level == null ? statusText : `${statusText} · Level ${level}`;
-      names.append(name, make("p", "text-gray-400", subtitle));
+      const statusText = profile.currentGame
+        ? `Playing ${profile.currentGame}`
+        : profile.onlineState === "online"
+          ? "Online"
+          : "Offline";
+      const statusLine = make("p", "text-gray-400 leading-snug", statusText);
+      if (profile.currentGame) statusLine.title = `Playing ${profile.currentGame}`;
+      names.append(name, statusLine);
+      if (level != null) {
+        names.append(make("p", "text-gray-400", `Level ${level}`));
+      }
       header.append(avatarWrap, names);
       const head = make("div");
       head.append(header);
@@ -1278,68 +1280,23 @@ document.addEventListener("DOMContentLoaded", function () {
         setCommentCount(0);
         middle.append(make("p", "text-gray-400", "No comments yet"));
       } else {
-        const commentStep = 6;
-        let visible = 0;
+        setCommentCount(comments.length);
         const list = make("ol", "flex flex-col gap-3");
-        const footer = make("div", "mt-4");
-        const moreBtn = make(
-          "button",
-          "flex w-full items-center justify-center rounded-lg border border-gray-700/50 bg-gray-800/40 px-3 py-2 text-sm text-gray-300 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
-          "Load more comments",
-        );
-        moreBtn.type = "button";
-        const syncFooter = () => {
-          if (visible < comments.length) {
-            footer.replaceChildren(moreBtn);
-          } else if (data.commentCount && data.commentCount > visible) {
-            const link = make(
-              "a",
-              "flex w-full items-center justify-center rounded-lg border border-gray-700/50 bg-gray-800/40 px-3 py-2 text-sm text-gray-400 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
-              "View older comments on Steam",
-            );
-            link.href = `${CONFIG.steamProfileUrl}/allcomments`;
-            link.target = "_blank";
-            link.rel = "noopener noreferrer";
-            footer.replaceChildren(link);
-          } else {
-            footer.remove();
-          }
-        };
-        const showMore = () => {
-          const next = comments.slice(visible, visible + commentStep);
-          if (!next.length) return;
-          for (const comment of next) list.append(commentItem(comment));
-          visible += next.length;
-          setCommentCount(visible);
-          syncFooter();
-          measureComments();
-        };
-        moreBtn.addEventListener("click", showMore);
-        middle.append(list, footer);
-        showMore();
+        for (const comment of comments) list.append(commentItem(comment));
+        middle.append(list);
       }
 
-      // Right: currently playing (when in-game) above recent plays
+      // Right: recent plays
       const right = make("div", "min-w-0 flex flex-col");
-      if (profile.onlineState === "in-game" && profile.currentGame) {
-        const nowBox = make("div", "min-w-0 mb-4");
-        const heading = make(
-          "h3",
-          "font-display font-semibold mb-3 flex items-center gap-2",
-        );
-        heading.append(
-          make("span", "w-2 h-2 rounded-full bg-lavender-400 animate-pulse"),
-          "Currently playing",
-        );
-        nowBox.append(
-          heading,
-          make("p", "text-[15px] font-semibold", profile.currentGame),
-        );
-        right.append(nowBox);
-      }
-      right.append(
-        make("h3", "font-display font-semibold mb-3", "Recent plays"),
+      const playsTitle = make(
+        "a",
+        `font-display font-semibold mb-3 ${linkClass}`,
+        "Recent plays",
       );
+      playsTitle.href = `${CONFIG.steamProfileUrl}/games/`;
+      playsTitle.target = "_blank";
+      playsTitle.rel = "noopener noreferrer";
+      right.append(playsTitle);
       // Steam playtime is in minutes; show minutes under an hour, hours above.
       const playtime = (minutes) => {
         if (minutes == null) return null;
