@@ -1050,6 +1050,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const profile = data.profile;
       const stats = data.stats ?? {};
       const level = data.level ?? null;
+      const levelBadge = data.levelBadge ?? null;
 
       // Left: profile and totals
       const left = make("div", "flex flex-col gap-4");
@@ -1100,7 +1101,28 @@ document.addEventListener("DOMContentLoaded", function () {
           : "Offline";
       names.append(name, make("p", "text-gray-400", statusText));
       if (level != null) {
-        names.append(make("p", "text-gray-400", `Level ${level}`));
+        const levelRow = make("div", "flex items-center gap-2 mt-1");
+        levelRow.append(make("span", "text-gray-400 text-sm", "Level"));
+        const levelLink = make("a", "steam-level-badge");
+        levelLink.href = `${CONFIG.steamProfileUrl}/badges/`;
+        levelLink.target = "_blank";
+        levelLink.rel = "noopener noreferrer";
+        levelLink.title = `Level ${level}`;
+        levelLink.setAttribute("aria-label", `Steam level ${level}`);
+        levelLink.textContent = String(level);
+        if (levelBadge?.sprite) {
+          levelLink.classList.add("steam-level-badge--sprite");
+          levelLink.style.backgroundImage = `url("${levelBadge.sprite}")`;
+          levelLink.style.backgroundPositionY = `-${Number(levelBadge.offsetY) || 0}px`;
+        } else {
+          levelLink.classList.add("steam-level-badge--circle");
+          levelLink.style.setProperty(
+            "--steam-level-color",
+            levelBadge?.color ?? "#9b9b9b",
+          );
+        }
+        levelRow.append(levelLink);
+        names.append(levelRow);
       }
       header.append(avatarWrap, names);
       const head = make("div");

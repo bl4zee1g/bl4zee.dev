@@ -83,6 +83,42 @@ main {
   z-index: 1;
 }
 
+/* Steam level badge */
+.steam-level-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  color: #e5e5e5;
+  font-family: "Poppins", "Inter", system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+  text-decoration: none;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.steam-level-badge:hover {
+  transform: scale(1.06);
+  filter: brightness(1.1);
+}
+
+.steam-level-badge--circle {
+  border: 2px solid var(--steam-level-color, #9b9b9b);
+  border-radius: 9999px;
+  background-color: rgba(17, 24, 39, 0.55);
+}
+
+.steam-level-badge--sprite {
+  background-repeat: no-repeat;
+  background-size: 32px 320px;
+  font-size: 14px;
+  text-shadow: 1px 1px #1a1a1a;
+}
+
 /* Carousel */
 .carousel-container {
   position: relative;
