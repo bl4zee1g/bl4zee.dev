@@ -1141,7 +1141,7 @@ document.addEventListener("DOMContentLoaded", function () {
         middle.append(list);
       }
 
-      // Right: currently playing (when in-game) above recent reviews
+      // Right: currently playing (when in-game) above recent plays
       const right = make("div", "min-w-0 flex flex-col");
       if (profile.onlineState === "in-game" && profile.currentGame) {
         const nowBox = make("div", "min-w-0 mb-4");
@@ -1160,68 +1160,60 @@ document.addEventListener("DOMContentLoaded", function () {
         right.append(nowBox);
       }
       right.append(
-        make("h3", "font-display font-semibold mb-3", "Recent reviews"),
+        make("h3", "font-display font-semibold mb-3", "Recent plays"),
       );
-      const reviews = data.recentReviews ?? [];
-      if (!reviews.length) {
-        right.append(make("p", "text-gray-400", "No reviews yet"));
+      // Steam playtime is in minutes; show minutes under an hour, hours above.
+      const playtime = (minutes) => {
+        if (minutes == null) return null;
+        if (minutes < 60) return `${minutes} min`;
+        return `${(minutes / 60).toLocaleString("en-US", {
+          maximumFractionDigits: 1,
+        })} hrs`;
+      };
+      const plays = data.recentPlays ?? [];
+      if (!plays.length) {
+        right.append(
+          make("p", "text-gray-400", "No plays in the last 2 weeks"),
+        );
       } else {
         const list = make("ul", "flex flex-col justify-between flex-1");
-        for (const review of reviews) {
-          const storeUrl = `https://store.steampowered.com/app/${review.appId}/`;
+        for (const play of plays) {
+          const storeUrl = `https://store.steampowered.com/app/${play.appId}/`;
           const li = make("li", "flex items-center gap-4");
           const frame = make(
             "a",
-            "w-[88px] h-[33px] rounded-lg border border-gray-700/50 bg-gray-800/50 shrink-0 overflow-hidden block",
+            "w-[60px] h-[60px] rounded-lg border border-gray-700/50 bg-gray-800/50 shrink-0 overflow-hidden block",
           );
           frame.href = storeUrl;
           frame.target = "_blank";
           frame.rel = "noopener noreferrer";
-          if (review.cover) {
+          if (play.icon) {
             const img = make("img", "w-full h-full object-cover");
-            img.src = review.cover;
-            img.alt = `${review.game ?? "Game"} cover`;
-            img.width = 88;
-            img.height = 33;
+            img.src = play.icon;
+            img.alt = `${play.game ?? "Game"} icon`;
+            img.width = 60;
+            img.height = 60;
             img.loading = "lazy";
             frame.append(img);
           }
           const info = make("div", "min-w-0 flex-1");
-          const titleRow = make(
-            "div",
-            "flex items-baseline justify-between gap-2",
-          );
           const title = make("p", "text-[15px] font-semibold truncate");
-          const gameLink = make(
-            "a",
-            linkClass,
-            review.game ?? `App ${review.appId}`,
-          );
+          const gameName = play.game ?? `App ${play.appId}`;
+          const gameLink = make("a", linkClass, gameName);
           gameLink.href = storeUrl;
           gameLink.target = "_blank";
           gameLink.rel = "noopener noreferrer";
+          gameLink.title = gameName;
           title.append(gameLink);
-          const when = review.posted
-            ? new Date(review.posted).toLocaleDateString("en-US", {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-                timeZone: "UTC",
-              })
-            : "";
-          titleRow.append(
-            title,
-            make("span", "text-gray-400 text-sm shrink-0", when),
-          );
+          const recent = playtime(play.playtime2Weeks);
+          const total = playtime(play.playtimeForever);
           const meta = [
-            review.recommended ? "Recommended" : "Not recommended",
-            review.hours == null
-              ? null
-              : `${review.hours.toLocaleString()} hrs`,
+            recent == null ? null : `${recent} last 2 weeks`,
+            total == null ? null : `${total} total`,
           ]
             .filter(Boolean)
             .join(" · ");
-          info.append(titleRow, make("p", "text-gray-400 text-sm truncate", meta));
+          info.append(title, make("p", "text-gray-400 text-sm truncate", meta));
           li.append(frame, info);
           list.append(li);
         }

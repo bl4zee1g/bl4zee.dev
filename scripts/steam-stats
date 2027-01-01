@@ -5,7 +5,8 @@ Run from a timer: writes steam.json atomically and leaves the previous
 snapshot untouched on any failure. Skips work when the snapshot is younger
 than STEAM_MIN_INTERVAL seconds unless --force is passed.
 
-Env: STEAM_URL (profile URL), SITE_DIR, STEAM_MIN_INTERVAL.
+Env: STEAM_URL (profile URL), SITE_DIR, STEAM_MIN_INTERVAL,
+STEAM_API_KEY or STEAM_API_KEY_FILE (default ~/.local/share/steam-api-key).
 """
 import datetime
 import html
@@ -15,6 +16,7 @@ import re
 import sys
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -23,6 +25,9 @@ PROFILE_URL = os.environ.get(
 ).rstrip("/")
 SITE_DIR = os.environ.get("SITE_DIR", os.path.expanduser("~/data/bl4zee.dev"))
 OUT = os.path.join(SITE_DIR, "steam.json")
+API_KEY_FILE = os.environ.get(
+    "STEAM_API_KEY_FILE", os.path.expanduser("~/.local/share/steam-api-key")
+)
 MIN_INTERVAL = int(os.environ.get("STEAM_MIN_INTERVAL", "300"))
 TIMEOUT = 15
 UA = (
@@ -30,6 +35,7 @@ UA = (
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 BADGES_SHOWN = 8
+RECENT_PLAYS_SHOWN = 8
 
 
 def fetch(url):
@@ -174,45 +180,53 @@ def normalize_date(value):
     return value
 
 
-def parse_reviews(page):
-    reviews = []
-    for block in re.split(r'<div[^>]*class="review_box"[^>]*>', page)[1:]:
-        app = re.search(r"steamcommunity\.com/app/(\d+)", block)
-        if not app:
-            continue
-        cover = re.search(r'class="game_capsule"\s*src="([^"]+)"', block)
-        hours = re.search(r"([\d,.]+)\s*hrs on record", block)
-        posted = re.search(r"Posted ([^<]+?)(?:\.|<)", block)
-        link = re.search(
-            r'href="(https://steamcommunity\.com/[^"]+/recommended/\d+/)"', block
-        )
-        reviews.append(
-            {
-                "appId": int(app.group(1)),
-                "game": None,
-                "cover": cover.group(1) if cover else None,
-                "url": link.group(1)
-                if link
-                else f"https://steamcommunity.com/app/{app.group(1)}",
-                "recommended": bool(re.search(r"icon_thumbsUp\.png", block)),
-                "hours": float(hours.group(1).replace(",", ""))
-                if hours
-                else None,
-                "posted": normalize_date(posted.group(1)) if posted else None,
-            }
-        )
-    return reviews
+def steam_api_key():
+    key = os.environ.get("STEAM_API_KEY")
+    if key:
+        return key.strip()
+    try:
+        with open(API_KEY_FILE) as f:
+            return f.read().strip()
+    except OSError:
+        return None
 
 
-def app_name(app_id):
+def fetch_recent_plays(key, steam_id):
+    query = urllib.parse.urlencode(
+        {
+            "key": key,
+            "steamid": steam_id,
+            "format": "json",
+            "count": RECENT_PLAYS_SHOWN,
+        }
+    )
     data = json.loads(
         fetch(
-            "https://store.steampowered.com/api/appdetails"
-            f"?appids={app_id}&filters=basic&l=english"
+            "https://api.steampowered.com/IPlayerService/"
+            f"GetRecentlyPlayedGames/v1/?{query}"
         )
     )
-    entry = data.get(str(app_id)) or {}
-    return (entry.get("data") or {}).get("name") if entry.get("success") else None
+    games = (data.get("response") or {}).get("games") or []
+    plays = []
+    for game in games:
+        app_id = game.get("appid")
+        icon_hash = game.get("img_icon_url")
+        plays.append(
+            {
+                "appId": app_id,
+                "game": game.get("name"),
+                "icon": (
+                    "https://media.steampowered.com/steamcommunity/"
+                    f"public/images/apps/{app_id}/{icon_hash}.jpg"
+                    if icon_hash
+                    else None
+                ),
+                # Playtime values are minutes.
+                "playtime2Weeks": game.get("playtime_2weeks"),
+                "playtimeForever": game.get("playtime_forever"),
+            }
+        )
+    return plays
 
 
 def main():
@@ -227,15 +241,12 @@ def main():
 
     level, recent_badges = parse_badges(fetch(f"{PROFILE_URL}/badges/?l=english"))
 
-    recent_reviews = parse_reviews(fetch(f"{PROFILE_URL}/reviews/?l=english"))
-    for review in recent_reviews:
-        try:
-            review["game"] = app_name(review["appId"])
-        except Exception as e:  # name lookup is optional; keep the row
-            print(
-                f"warning: app name lookup {review['appId']} failed: {e}",
-                file=sys.stderr,
-            )
+    key = steam_api_key()
+    if not key:
+        raise RuntimeError(
+            f"Steam API key missing (set STEAM_API_KEY or {API_KEY_FILE})"
+        )
+    recent_plays = fetch_recent_plays(key, profile["steamId64"])
 
     snapshot = {
         "updated": datetime.datetime.now(datetime.timezone.utc).strftime(
@@ -258,7 +269,7 @@ def main():
             )
         },
         "recentBadges": recent_badges,
-        "recentReviews": recent_reviews,
+        "recentPlays": recent_plays,
     }
 
     os.makedirs(SITE_DIR, exist_ok=True)
@@ -277,7 +288,7 @@ def main():
         raise
     print(
         f"wrote Steam stats ({counts.get('games')} games, "
-        f"{len(recent_reviews)} reviews) to {OUT}"
+        f"{len(recent_plays)} recent plays) to {OUT}"
     )
 
 
