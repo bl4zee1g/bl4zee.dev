@@ -5,7 +5,7 @@ const CONFIG = {
   revealThreshold: 0.1,
   discordUserId: "502866937617973260",
   statusPageUrl: "https://status.bl4zee.dev",
-  koitoUrl: "https://koito.bl4zee.dev",
+  koitoUrl: "https://kebab.bl4zee.dev",
   scrobbleUser: "bl4zee",
   scrobbleAvatar: "https://bl4z.ee/u/jorBDR.webp",
   steamProfileUrl: "https://steamcommunity.com/id/bl4zee1g",

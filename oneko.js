@@ -43,7 +43,7 @@
     };
 
     function init() {
-        let nekoFile = "./oneko.gif";
+        let nekoFile = "https://bl4z.ee/raw/esihGo.gif";
 
         if (persistPosition) {
             let storedNeko = JSON.parse(window.localStorage.getItem("oneko"));
