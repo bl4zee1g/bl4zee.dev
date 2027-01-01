@@ -1073,7 +1073,7 @@ document.addEventListener("DOMContentLoaded", function () {
         : profile.onlineState === "online"
           ? "Online"
           : "Offline";
-      const statusLine = make("p", "text-gray-400 leading-snug", statusText);
+      const statusLine = make("p", "text-gray-400 truncate", statusText);
       if (profile.currentGame) statusLine.title = `Playing ${profile.currentGame}`;
       names.append(name, statusLine);
       if (level != null) {

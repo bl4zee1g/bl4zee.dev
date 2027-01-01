@@ -36,7 +36,7 @@ UA = (
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 COMMENTS_SHOWN = 12
-RECENT_PLAYS_SHOWN = 4
+RECENT_PLAYS_SHOWN = 5
 
 
 def fetch(url):
