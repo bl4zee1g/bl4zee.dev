@@ -1086,7 +1086,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (badge) {
         const badgeLink = make(
           "a",
-          "flex w-full items-center gap-2 mt-4 rounded-lg border border-gray-700/50 bg-gray-800/40 px-2.5 py-1.5 text-[15px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
+          "flex w-full items-center gap-3 mt-4 rounded-xl border border-gray-700/50 bg-gray-800/40 px-3 py-2.5 text-base text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
         );
         if (badge.url) {
           badgeLink.href = badge.url;
@@ -1095,11 +1095,11 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         badgeLink.title = "Featured badge";
         if (badge.icon) {
-          const img = make("img", "w-7 h-7 object-contain shrink-0");
+          const img = make("img", "w-9 h-9 object-contain shrink-0");
           img.src = badge.icon;
           img.alt = `${badge.name} badge`;
-          img.width = 28;
-          img.height = 28;
+          img.width = 36;
+          img.height = 36;
           img.loading = "lazy";
           badgeLink.append(img);
         }
@@ -1139,7 +1139,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (group) {
         const groupLink = make(
           "a",
-          "flex w-full items-center gap-2 mt-2 rounded-lg border border-gray-700/50 bg-gray-800/40 px-2.5 py-1.5 text-sm text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
+          "flex w-full items-center gap-3 mt-2 rounded-xl border border-gray-700/50 bg-gray-800/40 px-3 py-2.5 text-[15px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
         );
         if (group.url) {
           groupLink.href = group.url;
@@ -1148,11 +1148,11 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         groupLink.title = `Favorite group: ${group.name}`;
         if (group.avatar) {
-          const img = make("img", "w-6 h-6 rounded-md object-cover shrink-0");
+          const img = make("img", "w-9 h-9 rounded-lg object-cover shrink-0");
           img.src = group.avatar;
           img.alt = `${group.name} avatar`;
-          img.width = 24;
-          img.height = 24;
+          img.width = 36;
+          img.height = 36;
           img.loading = "lazy";
           groupLink.append(img);
         }

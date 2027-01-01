@@ -164,22 +164,10 @@ def parse_featured_badge(page):
     }
 
 
-def parse_favorite_group(page):
-    name = re.search(
-        r'<a class="favoritegroup_name" href="([^"]+)">(.*?)</a>', page, re.S
-    )
-    if not name:
-        return None
-    url = name.group(1)
+def favorite_group_payload(name, url, avatar):
     host = urllib.parse.urlparse(url).hostname or ""
-    avatar = re.search(
-        r'<div class="favoritegroup_avatar">\s*<a[^>]*>\s*<img[^>]*src="([^"]+)"',
-        page,
-        re.S,
-    )
-    avatar_url = avatar.group(1) if avatar else None
     return {
-        "name": plain(name.group(2)),
+        "name": plain(name),
         "url": (
             url
             if url.startswith("https://")
@@ -190,9 +178,58 @@ def parse_favorite_group(page):
             else None
         ),
         "avatar": (
-            avatar_url if avatar_url and is_steamstatic(avatar_url) else None
+            avatar if avatar and is_steamstatic(avatar) else None
         ),
     }
+
+
+def parse_favorite_group(page):
+    block = re.search(
+        r'<div class="profile_group profile_primary_group">\s*'
+        r'<div class="profile_group_avatar">\s*<a href="([^"]+)">\s*'
+        r'<img src="([^"]+)"[^>]*>\s*</a>\s*</div>\s*'
+        r'<a [^>]*href="([^"]+)"[^>]*>(.*?)</a>',
+        page,
+        re.S,
+    )
+    if not block:
+        return None
+    url = block.group(3) or block.group(1)
+    avatar = block.group(2)
+    avatar = re.sub(r"_(medium|full)\.jpg$", "_full.jpg", avatar)
+    return favorite_group_payload(block.group(4), url, avatar)
+
+
+def fetch_favorite_group(summary):
+    clan_id = str(summary.get("primaryclanid") or "").strip()
+    if not clan_id.isdigit():
+        return None
+    try:
+        xml = fetch(
+            f"https://steamcommunity.com/gid/{clan_id}/memberslistxml/?xml=1"
+        )
+    except Exception as e:
+        print(f"warning: favorite group fetch failed: {e}", file=sys.stderr)
+        return None
+
+    def field(tag):
+        match = re.search(
+            rf"<{tag}><!\[CDATA\[(.*?)\]\]></{tag}>", xml, re.S
+        )
+        return match.group(1).strip() if match else None
+
+    name = field("groupName")
+    if not name:
+        return None
+    slug = field("groupURL")
+    avatar = field("avatarFull") or field("avatarMedium")
+    if avatar:
+        avatar = re.sub(r"_(medium|full)\.jpg$", "_full.jpg", avatar)
+    return favorite_group_payload(
+        name,
+        f"https://steamcommunity.com/groups/{slug}" if slug else "",
+        avatar,
+    )
 
 
 class CommentParts(HTMLParser):
@@ -383,7 +420,6 @@ def main():
         raise RuntimeError("profile game/badge counts not found")
     level = parse_level(profile_page)
     featured_badge = parse_featured_badge(profile_page)
-    favorite_group = parse_favorite_group(profile_page)
     profile["avatarFrame"] = parse_avatar_frame(profile_page)
     comments, comment_count = parse_comments(profile_page)
     if comment_count and len(comments) < COMMENTS_SHOWN:
@@ -415,6 +451,9 @@ def main():
             f"Steam API key missing (set STEAM_API_KEY or {API_KEY_FILE})"
         )
     summary = fetch_player_summary(key, profile["steamId64"])
+    favorite_group = fetch_favorite_group(summary) or parse_favorite_group(
+        profile_page
+    )
     game = (summary.get("gameextrainfo") or "").strip() or None
     # The XML profile presence is cached and can stay "in-game" long after exit.
     profile.update(
