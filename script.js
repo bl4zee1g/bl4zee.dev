@@ -1171,14 +1171,6 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         head.append(badgeLink);
       }
-      const memberSince = profile.memberSince
-        ? new Date(profile.memberSince).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-            timeZone: "UTC",
-          })
-        : "—";
       const statList = (rows) => {
         const dl = make("dl", "flex flex-1 flex-col justify-between gap-2");
         for (const [label, value, href] of rows) {
@@ -1233,11 +1225,8 @@ document.addEventListener("DOMContentLoaded", function () {
       left.append(
         head,
         statList([
-          ["Member since", memberSince],
-          ["Location", profile.location ?? "—"],
           ["Games", shown(stats.games), profileUrl("/games/?tab=all")],
           ["Badges", shown(stats.badges), profileUrl("/badges/")],
-          ["Level", shown(level), profileUrl("/badges/")],
           ["Friends", shown(stats.friends), profileUrl("/friends/")],
           ["Screenshots", shown(stats.screenshots), profileUrl("/screenshots/")],
           ["Videos", shown(stats.videos), profileUrl("/videos/")],
