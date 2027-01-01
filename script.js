@@ -614,13 +614,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
   loadStatus();
 
-  // Listening data from my self-hosted Koito instance, fetched in the browser.
-  // Public web reads need no token; the instance must allow this origin via KOITO_CORS_ALLOWED_ORIGINS.
-  const KOITO_API = `${CONFIG.koitoUrl}/apis/web/v1`;
-  // Koito serves this image ID for tracks with no artwork.
+  // Listening data comes from homeapi, which polls the local Koito instance
+  // and pushes snapshots to this panel over SSE.
   const NO_IMAGE_ID = "00000000-0000-0000-0000-000000000000";
-  const koitoCall = async (path) => {
-    const res = await fetch(`${KOITO_API}${path}`, {
+  const fetchListening = async () => {
+    const res = await fetch("/api/koito", {
+      cache: "no-store",
       signal: AbortSignal.timeout(10 * 1000),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -633,49 +632,6 @@ document.addEventListener("DOMContentLoaded", function () {
       day: "numeric",
       timeZone: "UTC",
     });
-
-  const fetchListening = async () => {
-    // A failed or timed-out call empties only its own section instead of blocking the panel.
-    const soft = (call) =>
-      call.catch((e) => {
-        console.warn("Koito call failed:", e);
-        return null;
-      });
-    const [stats, activity, artists, recent] = await Promise.all([
-      soft(koitoCall("/stats?period=all_time")),
-      soft(koitoCall("/listen-activity?range=30&step=day")),
-      soft(koitoCall("/top/artists?period=week&limit=10")),
-      soft(koitoCall("/listens?period=all_time&limit=6")),
-    ]);
-    // Only days with listens count toward active days and the busiest day.
-    const days = (activity?.activity ?? []).filter((d) => d.listens > 0);
-    const busiest = days.reduce(
-      (best, d) => (!best || d.listens > best.listens ? d : best),
-      null,
-    );
-    return {
-      scrobbles: stats?.listen_count ?? null,
-      minutes: stats?.minutes_listened ?? null,
-      daysActive: stats?.days_active ?? null,
-      tracks: stats?.track_count ?? null,
-      last30: activity ? { activeDays: days.length, busiest } : null,
-      currentStreak: activity?.streak ?? null,
-      avgDailyPlays:
-        stats?.avg_daily_plays == null
-          ? null
-          : Math.round(stats.avg_daily_plays),
-      tracksPerArtist: stats?.tracks_per_artist ?? null,
-      albumsPerArtist: stats?.albums_per_artist ?? null,
-      topArtists:
-        artists?.items.map(({ item }) => ({
-          id: item.id,
-          name: item.name,
-          plays: item.listen_count,
-          image: item.image,
-        })) ?? null,
-      recent: recent?.items ?? [],
-    };
-  };
 
   const make = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -766,20 +722,33 @@ document.addEventListener("DOMContentLoaded", function () {
     return li;
   };
 
-  // Latest now-playing key (track id + start time); undefined until the first poll.
-  let lastNowPlayingKey;
   let progressTimer = null;
-  const nowPlayingKey = (np) =>
-    np?.currently_playing ? `${np.track.id}|${np.started_at}` : null;
-  // Small spinner shown during each now-playing poll. It sits on the current heading.
-  const pollSpinner = make(
-    "span",
-    "hidden w-3 h-3 border-2 border-lavender-400 border-t-transparent rounded-full animate-spin",
-  );
-  const attachSpinner = (host) => host.append(pollSpinner);
+  // Koito returns started_at as unix seconds; accept ISO strings, seconds or ms.
+  const parseStartedMs = (value) => {
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+      return value < 1e12 ? value * 1000 : value;
+    }
+    if (typeof value === "string" && value.trim()) {
+      const trimmed = value.trim();
+      if (/^\d+(?:\.\d+)?$/.test(trimmed)) return parseStartedMs(Number(trimmed));
+      const parsed = Date.parse(trimmed);
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+    return null;
+  };
 
-  // Renders the whole panel from fresh data. Runs on load and whenever the now-playing key changes.
-  const loadListening = async (np) => {
+  const showListeningError = () => {
+    clearInterval(progressTimer);
+    progressTimer = null;
+    const box = document.getElementById("listening-stats");
+    if (!box) return;
+    box.replaceChildren(
+      make("p", "text-gray-400", "Listening stats unavailable right now."),
+    );
+  };
+
+  // Renders the panel from a homeapi snapshot (initial load or SSE push).
+  const loadListening = async (data = null) => {
     const box = document.getElementById("listening-stats");
     if (!box) return;
     // The placeholder only shows before the first render, so refreshes don't flash.
@@ -789,7 +758,7 @@ document.addEventListener("DOMContentLoaded", function () {
       );
     }
     try {
-      const data = await fetchListening();
+      if (!data) data = await fetchListening();
 
       // Left: profile and totals. null (stat unavailable) shows as a dash.
       const left = make("div", "flex flex-col");
@@ -820,7 +789,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const fixed = (n) => (n == null ? "—" : n.toFixed(1));
       const busiest = data.last30?.busiest;
       const busiestText = busiest
-        ? `${shortDate(busiest.start_time)} · ${busiest.listens}`
+        ? `${shortDate(busiest.startTime)} · ${busiest.listens}`
         : "—";
       left.append(
         header,
@@ -918,7 +887,7 @@ document.addEventListener("DOMContentLoaded", function () {
         progress.bar.style.width = `${pct * 100}%`;
       };
       const renderNowPlaying = (np) => {
-        if (!np) {
+        if (!np || !np.track) {
           nowBox?.remove();
           nowBox = null;
           progress = null;
@@ -933,7 +902,6 @@ document.addEventListener("DOMContentLoaded", function () {
           make("span", "w-2 h-2 rounded-full bg-lavender-400 animate-pulse"),
           "Now playing",
         );
-        attachSpinner(heading);
 
         const info = make("div", "min-w-0 flex-1");
         const title = make("p", "text-[15px] font-semibold truncate");
@@ -944,7 +912,10 @@ document.addEventListener("DOMContentLoaded", function () {
         );
         progress = null;
         const durationMs = track.duration * 1000;
-        if (np.started_at && durationMs > 0) {
+        const startedMs = parseStartedMs(
+          np.startedPlayingAt ?? np.started_at ?? np.startedAt,
+        );
+        if (startedMs != null && durationMs > 0) {
           const barWrap = make(
             "div",
             "h-1 rounded-full bg-gray-700/50 mt-3 overflow-hidden",
@@ -952,7 +923,7 @@ document.addEventListener("DOMContentLoaded", function () {
           const bar = make("div", "h-full rounded-full bg-lavender-400");
           barWrap.append(bar);
           info.append(barWrap);
-          progress = { bar, startMs: Date.parse(np.started_at), durationMs };
+          progress = { bar, startMs: startedMs, durationMs };
           updateProgress();
         }
 
@@ -977,34 +948,10 @@ document.addEventListener("DOMContentLoaded", function () {
       // Restart the progress ticker for this render's bar.
       clearInterval(progressTimer);
       progressTimer = setInterval(updateProgress, 1000);
-      renderNowPlaying(np);
-      if (!np) attachSpinner(recentHeading);
+      renderNowPlaying(data.nowPlaying);
     } catch (e) {
       console.warn("Failed to load Koito data:", e);
-      box.replaceChildren(
-        make("p", "text-gray-400", "Listening stats unavailable right now."),
-      );
-    }
-  };
-
-  // now-playing is polled every 5s. The panel reloads only when the track or its start time changes.
-  const refreshNowPlaying = async () => {
-    pollSpinner.classList.remove("hidden");
-    try {
-      let np;
-      try {
-        np = await koitoCall("/now-playing");
-      } catch (e) {
-        // Treat a failed poll as nothing playing, so the first render still happens.
-        console.warn("Failed to load now playing:", e);
-        np = { currently_playing: false };
-      }
-      const key = nowPlayingKey(np);
-      if (key === lastNowPlayingKey) return;
-      lastNowPlayingKey = key;
-      await loadListening(np.currently_playing ? np : null);
-    } finally {
-      pollSpinner.classList.add("hidden");
+      showListeningError();
     }
   };
   // Steam: live snapshot from the homelab steambot API.
@@ -1479,48 +1426,62 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   };
 
-  refreshNowPlaying();
-  setInterval(refreshNowPlaying, 5 * 1000);
-  loadSteam();
-  if (typeof EventSource !== "undefined") {
-    let steamEvents = null;
-    let steamReconnectTimer = null;
-    const connectSteamEvents = () => {
-      steamEvents = new EventSource("/api/steam/events");
-      steamEvents.addEventListener("snapshot", (event) => {
+  const subscribeEvents = (url, label, onSnapshot, onUnavailable) => {
+    let source = null;
+    let reconnectTimer = null;
+    const connect = () => {
+      source = new EventSource(url);
+      source.addEventListener("snapshot", (event) => {
         try {
-          loadSteam(JSON.parse(event.data));
+          onSnapshot(JSON.parse(event.data));
         } catch (e) {
-          console.warn("Failed to parse Steam snapshot:", e);
-          steamShowError();
+          console.warn(`Failed to parse ${label} snapshot:`, e);
+          onUnavailable();
         }
       });
-      const reconnectSteamEvents = () => {
-        if (steamEvents) {
-          steamEvents.close();
-          steamEvents = null;
+      const reconnect = () => {
+        if (source) {
+          source.close();
+          source = null;
         }
-        if (!steamReconnectTimer) {
-          steamReconnectTimer = window.setTimeout(() => {
-            steamReconnectTimer = null;
-            connectSteamEvents();
+        if (!reconnectTimer) {
+          reconnectTimer = window.setTimeout(() => {
+            reconnectTimer = null;
+            connect();
           }, 3000);
         }
       };
-      steamEvents.addEventListener("unavailable", () => {
-        steamShowError();
-        reconnectSteamEvents();
+      source.addEventListener("unavailable", () => {
+        onUnavailable();
+        reconnect();
       });
-      steamEvents.onerror = () => {
-        steamShowError();
-        reconnectSteamEvents();
+      source.onerror = () => {
+        onUnavailable();
+        reconnect();
       };
     };
-    connectSteamEvents();
+    connect();
     window.addEventListener("pagehide", () => {
-      if (steamEvents) steamEvents.close();
-      if (steamReconnectTimer) window.clearTimeout(steamReconnectTimer);
+      if (source) source.close();
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
     });
+  };
+
+  loadListening();
+  loadSteam();
+  if (typeof EventSource !== "undefined") {
+    subscribeEvents(
+      "/api/koito/events",
+      "Koito",
+      (data) => loadListening(data),
+      showListeningError,
+    );
+    subscribeEvents(
+      "/api/steam/events",
+      "Steam",
+      (data) => loadSteam(data),
+      steamShowError,
+    );
   }
 
   Lanyard.init();
