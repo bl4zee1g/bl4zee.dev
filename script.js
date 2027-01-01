@@ -1027,8 +1027,8 @@ document.addEventListener("DOMContentLoaded", function () {
       const level = data.level ?? {};
 
       // Left: profile and totals
-      const left = make("div", "flex flex-col");
-      const header = make("div", "flex items-center gap-5 mb-8");
+      const left = make("div", "flex flex-col justify-between");
+      const header = make("div", "flex items-center gap-5");
       const avatar = make(
         "img",
         "w-20 h-20 rounded-full border border-gray-700/50 shrink-0",
@@ -1066,24 +1066,29 @@ document.addEventListener("DOMContentLoaded", function () {
             timeZone: "UTC",
           })
         : "—";
+      const statSection = (title, rows) => {
+        const section = make("div");
+        section.append(
+          make("h3", "font-display font-semibold mb-2", title),
+          statGrid(rows),
+        );
+        return section;
+      };
       left.append(
         header,
-        make("h3", "font-display font-semibold mb-2", "All time"),
-        statGrid([
+        statSection("All time", [
           ["Games", shown(stats.games)],
           ["Badges", shown(stats.badges)],
           ["Level", shown(level.level)],
           ["Friends", shown(stats.friends)],
         ]),
-        make("h3", "font-display font-semibold mb-2 mt-4", "Community"),
-        statGrid([
+        statSection("Community", [
           ["Screenshots", shown(stats.screenshots)],
           ["Videos", shown(stats.videos)],
           ["Reviews", shown(stats.reviews)],
           ["Groups", shown(stats.groups)],
         ]),
-        make("h3", "font-display font-semibold mb-2 mt-4", "Profile"),
-        statGrid([
+        statSection("Profile", [
           ["Member since", memberSince],
           ["Location", profile.location ?? "—"],
         ]),

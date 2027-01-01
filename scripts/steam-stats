@@ -35,7 +35,7 @@ UA = (
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 BADGES_SHOWN = 8
-RECENT_PLAYS_SHOWN = 8
+RECENT_PLAYS_SHOWN = 4
 
 
 def fetch(url):
@@ -69,22 +69,10 @@ def parse_profile():
     persona = field("steamID")
     if not steam_id or not persona:
         raise RuntimeError("profile XML missing identity")
-    online = field("onlineState") or "offline"
-    current_game = None
-    if online == "in-game":
-        state = re.sub(
-            r"^In-Game\s*(?:<br\s*/?>)?\s*",
-            "",
-            field("stateMessage"),
-            flags=re.I,
-        )
-        current_game = plain(state) or None
     return {
         "persona": persona,
         "avatar": field("avatarMedium") or field("avatarFull") or None,
         "steamId64": steam_id,
-        "onlineState": online,
-        "currentGame": current_game,
         "memberSince": normalize_date(field("memberSince"))
         if field("memberSince")
         else None,
@@ -191,6 +179,22 @@ def steam_api_key():
         return None
 
 
+def fetch_player_summary(key, steam_id):
+    query = urllib.parse.urlencode(
+        {"key": key, "steamids": steam_id, "format": "json"}
+    )
+    data = json.loads(
+        fetch(
+            "https://api.steampowered.com/ISteamUser/"
+            f"GetPlayerSummaries/v2/?{query}"
+        )
+    )
+    players = (data.get("response") or {}).get("players") or []
+    if not players:
+        raise RuntimeError("Steam player summary missing")
+    return players[0]
+
+
 def fetch_recent_plays(key, steam_id):
     query = urllib.parse.urlencode(
         {
@@ -244,6 +248,21 @@ def main():
         raise RuntimeError(
             f"Steam API key missing (set STEAM_API_KEY or {API_KEY_FILE})"
         )
+    summary = fetch_player_summary(key, profile["steamId64"])
+    game = (summary.get("gameextrainfo") or "").strip() or None
+    # The XML profile presence is cached and can stay "in-game" long after exit.
+    profile.update(
+        {
+            "persona": summary.get("personaname") or profile["persona"],
+            "avatar": summary.get("avatarmedium") or profile["avatar"],
+            "onlineState": (
+                "in-game"
+                if game
+                else ("online" if summary.get("personastate") else "offline")
+            ),
+            "currentGame": game,
+        }
+    )
     recent_plays = fetch_recent_plays(key, profile["steamId64"])
 
     snapshot = {
