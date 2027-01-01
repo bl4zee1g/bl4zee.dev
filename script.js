@@ -1207,19 +1207,22 @@ document.addEventListener("DOMContentLoaded", function () {
         groupLink.append(make("span", "min-w-0 truncate", group.name));
         head.append(groupLink);
       }
+      const profileUrl = (path) => `${CONFIG.steamProfileUrl}${path}`;
       left.append(
         head,
         statList([
           ["Member since", memberSince],
           ["Location", profile.location ?? "—"],
-          ["Games", shown(stats.games), `${CONFIG.steamProfileUrl}/games/?tab=all`],
-          ["Badges", shown(stats.badges)],
-          ["Level", shown(level)],
-          ["Friends", shown(stats.friends)],
-          ["Screenshots", shown(stats.screenshots)],
-          ["Videos", shown(stats.videos)],
-          ["Reviews", shown(stats.reviews)],
-          ["Groups", shown(stats.groups)],
+          ["Games", shown(stats.games), profileUrl("/games/?tab=all")],
+          ["Badges", shown(stats.badges), profileUrl("/badges/")],
+          ["Level", shown(level), profileUrl("/badges/")],
+          ["Friends", shown(stats.friends), profileUrl("/friends/")],
+          ["Screenshots", shown(stats.screenshots), profileUrl("/screenshots/")],
+          ["Videos", shown(stats.videos), profileUrl("/videos/")],
+          ["Artwork", shown(stats.artwork), profileUrl("/images/")],
+          ["Guides", shown(stats.guides), profileUrl("/myworkshopfiles/?section=guides")],
+          ["Reviews", shown(stats.reviews), profileUrl("/recommended/")],
+          ["Groups", shown(stats.groups), profileUrl("/recommended/")],
         ]),
       );
 
