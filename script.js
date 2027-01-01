@@ -1379,6 +1379,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (typeof requestAnimationFrame === "function") {
         requestAnimationFrame(measureComments);
       }
+      window.setTimeout(measureComments, 100);
       if (typeof ResizeObserver !== "undefined") {
         new ResizeObserver(measureComments).observe(box);
       } else {
