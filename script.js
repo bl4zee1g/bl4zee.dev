@@ -1217,7 +1217,7 @@ document.addEventListener("DOMContentLoaded", function () {
             review.recommended ? "Recommended" : "Not recommended",
             review.hours == null
               ? null
-              : `${review.hours.toLocaleString()} hrs on record`,
+              : `${review.hours.toLocaleString()} hrs`,
           ]
             .filter(Boolean)
             .join(" · ");
