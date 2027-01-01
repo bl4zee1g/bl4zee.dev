@@ -29,7 +29,7 @@ OUT = os.path.join(SITE_DIR, "steam.json")
 API_KEY_FILE = os.environ.get(
     "STEAM_API_KEY_FILE", os.path.expanduser("~/.local/share/steam-api-key")
 )
-MIN_INTERVAL = int(os.environ.get("STEAM_MIN_INTERVAL", "300"))
+MIN_INTERVAL = int(os.environ.get("STEAM_MIN_INTERVAL", "30"))
 TIMEOUT = 15
 UA = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "

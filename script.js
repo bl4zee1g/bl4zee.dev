@@ -1019,7 +1019,10 @@ document.addEventListener("DOMContentLoaded", function () {
       ),
     );
     try {
-      const res = await fetch("steam.json", { cache: "no-cache" });
+      const res = await fetch(
+        `steam.json?t=${Math.floor(Date.now() / 60000)}`,
+        { cache: "no-store" },
+      );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const profile = data.profile;
