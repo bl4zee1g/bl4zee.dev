@@ -1077,11 +1077,14 @@ document.addEventListener("DOMContentLoaded", function () {
       const subtitle =
         level == null ? statusText : `${statusText} · Level ${level}`;
       names.append(name, make("p", "text-gray-400", subtitle));
+      header.append(avatarWrap, names);
+      const head = make("div");
+      head.append(header);
       const badge = data.featuredBadge;
       if (badge) {
         const badgeLink = make(
           "a",
-          "flex w-fit max-w-full items-center gap-1.5 mt-2 text-[13px] text-gray-300 hover:text-lavender-400 transition-colors",
+          "flex w-fit max-w-full items-center gap-2 mt-4 rounded-lg border border-gray-700/50 bg-gray-800/40 px-2.5 py-1.5 text-[15px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
         );
         if (badge.url) {
           badgeLink.href = badge.url;
@@ -1090,11 +1093,11 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         badgeLink.title = "Featured badge";
         if (badge.icon) {
-          const img = make("img", "w-[18px] h-[18px] object-contain shrink-0");
+          const img = make("img", "w-7 h-7 object-contain shrink-0");
           img.src = badge.icon;
           img.alt = `${badge.name} badge`;
-          img.width = 18;
-          img.height = 18;
+          img.width = 28;
+          img.height = 28;
           img.loading = "lazy";
           badgeLink.append(img);
         }
@@ -1103,14 +1106,13 @@ document.addEventListener("DOMContentLoaded", function () {
           badgeLink.append(
             make(
               "span",
-              "text-gray-500 text-[11px] shrink-0",
+              "text-gray-500 text-xs shrink-0",
               `${badge.xp.toLocaleString()} XP`,
             ),
           );
         }
-        names.append(badgeLink);
+        head.append(badgeLink);
       }
-      header.append(avatarWrap, names);
       const memberSince = profile.memberSince
         ? new Date(profile.memberSince).toLocaleDateString("en-US", {
             month: "short",
@@ -1128,7 +1130,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return section;
       };
       left.append(
-        header,
+        head,
         statSection("All time", [
           ["Games", shown(stats.games)],
           ["Badges", shown(stats.badges)],
@@ -1182,6 +1184,7 @@ document.addEventListener("DOMContentLoaded", function () {
         ),
       );
       middle.append(commentsHeading);
+      const truncWatches = [];
       if (!comments.length) {
         middle.append(make("p", "text-gray-400", "No comments yet"));
       } else {
@@ -1231,9 +1234,13 @@ document.addEventListener("DOMContentLoaded", function () {
             });
           }
           top.append(author, when);
+          const textRow = make(
+            "div",
+            "flex items-baseline gap-1 min-w-0",
+          );
           const text = make(
             "p",
-            "text-gray-300 text-[13px] leading-snug line-clamp-2",
+            "text-gray-300 text-[13px] leading-snug overflow-hidden whitespace-nowrap min-w-0",
           );
           for (const part of comment.parts ?? []) {
             if (part.type === "emoticon") {
@@ -1249,7 +1256,15 @@ document.addEventListener("DOMContentLoaded", function () {
               text.append(document.createTextNode(part.text));
             }
           }
-          info.append(top, text);
+          const more = make(
+            "span",
+            "hidden text-gray-500 text-xs shrink-0",
+            "…",
+          );
+          more.title = "Comment continues on Steam";
+          textRow.append(text, more);
+          truncWatches.push({ text, more });
+          info.append(top, textRow);
           li.append(avatarLink, info);
           list.append(li);
         }
@@ -1350,6 +1365,25 @@ document.addEventListener("DOMContentLoaded", function () {
       }
 
       box.replaceChildren(left, middle, right);
+
+      // Show a trailing ellipsis only for comments clipped on the one line.
+      const measureComments = () => {
+        for (const item of truncWatches) item.more.classList.add("hidden");
+        for (const item of truncWatches) {
+          if (item.text.scrollWidth > item.text.clientWidth + 1) {
+            item.more.classList.remove("hidden");
+          }
+        }
+      };
+      measureComments();
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(measureComments);
+      }
+      if (typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(measureComments).observe(box);
+      } else {
+        window.addEventListener("resize", measureComments);
+      }
     } catch (e) {
       console.warn("Failed to load Steam data:", e);
       box.replaceChildren(
