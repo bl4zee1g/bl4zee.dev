@@ -210,16 +210,14 @@ def fetch_recent_plays(key, steam_id):
     plays = []
     for game in games:
         app_id = game.get("appid")
-        icon_hash = game.get("img_icon_url")
         plays.append(
             {
                 "appId": app_id,
                 "game": game.get("name"),
-                "icon": (
-                    "https://media.steampowered.com/steamcommunity/"
-                    f"public/images/apps/{app_id}/{icon_hash}.jpg"
-                    if icon_hash
-                    else None
+                # The API icon is 32x32; the store header is 460x215.
+                "cover": (
+                    "https://cdn.cloudflare.steamstatic.com/steam/apps/"
+                    f"{app_id}/header.jpg"
                 ),
                 # Playtime values are minutes.
                 "playtime2Weeks": game.get("playtime_2weeks"),

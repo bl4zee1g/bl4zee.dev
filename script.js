@@ -1182,17 +1182,17 @@ document.addEventListener("DOMContentLoaded", function () {
           const li = make("li", "flex items-center gap-4");
           const frame = make(
             "a",
-            "w-[60px] h-[60px] rounded-lg border border-gray-700/50 bg-gray-800/50 shrink-0 overflow-hidden block",
+            "w-[96px] h-[45px] rounded-lg border border-gray-700/50 bg-gray-800/50 shrink-0 overflow-hidden block",
           );
           frame.href = storeUrl;
           frame.target = "_blank";
           frame.rel = "noopener noreferrer";
-          if (play.icon) {
+          if (play.cover) {
             const img = make("img", "w-full h-full object-cover");
-            img.src = play.icon;
-            img.alt = `${play.game ?? "Game"} icon`;
-            img.width = 60;
-            img.height = 60;
+            img.src = play.cover;
+            img.alt = `${play.game ?? "Game"} artwork`;
+            img.width = 96;
+            img.height = 45;
             img.loading = "lazy";
             frame.append(img);
           }
