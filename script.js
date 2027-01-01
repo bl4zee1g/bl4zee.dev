@@ -769,8 +769,21 @@ document.addEventListener("DOMContentLoaded", function () {
   // Latest now-playing key (track id + start time); undefined until the first poll.
   let lastNowPlayingKey;
   let progressTimer = null;
+  const nowPlayingStart = (np) => np?.startedPlayingAt ?? np?.started_at;
+  const parseStartMs = (value) => {
+    if (value == null || value === "") return null;
+    const ms =
+      typeof value === "number"
+        ? value < 1e12
+          ? value * 1000
+          : value
+        : Date.parse(value);
+    return Number.isFinite(ms) ? ms : null;
+  };
   const nowPlayingKey = (np) =>
-    np?.currently_playing ? `${np.track.id}|${np.started_at}` : null;
+    np?.currently_playing
+      ? `${np.track.id}|${nowPlayingStart(np) ?? ""}`
+      : null;
   // Small spinner shown during each now-playing poll. It sits on the current heading.
   const pollSpinner = make(
     "span",
@@ -944,7 +957,8 @@ document.addEventListener("DOMContentLoaded", function () {
         );
         progress = null;
         const durationMs = track.duration * 1000;
-        if (np.started_at && durationMs > 0) {
+        const startMs = parseStartMs(nowPlayingStart(np));
+        if (startMs != null && durationMs > 0) {
           const barWrap = make(
             "div",
             "h-1 rounded-full bg-gray-700/50 mt-3 overflow-hidden",
@@ -952,7 +966,7 @@ document.addEventListener("DOMContentLoaded", function () {
           const bar = make("div", "h-full rounded-full bg-lavender-400");
           barWrap.append(bar);
           info.append(barWrap);
-          progress = { bar, startMs: Date.parse(np.started_at), durationMs };
+          progress = { bar, startMs, durationMs };
           updateProgress();
         }
 
