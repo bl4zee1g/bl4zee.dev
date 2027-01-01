@@ -1007,24 +1007,46 @@ document.addEventListener("DOMContentLoaded", function () {
       pollSpinner.classList.add("hidden");
     }
   };
-  // Steam: public profile snapshot written by the homelab (scripts/steam-stats).
-  const loadSteam = async () => {
+  // Steam: live snapshot from the homelab steambot API.
+  let steamResizeObserver = null;
+  const steamShowError = () => {
     const box = document.getElementById("steam-stats");
     if (!box) return;
     box.replaceChildren(
       make(
         "p",
-        "text-gray-400 animate-pulse col-span-full",
-        "Loading Steam stats…",
+        "text-gray-400 col-span-full",
+        "Steam data unavailable right now.",
       ),
     );
-    try {
-      const res = await fetch(
-        `steam.json?t=${Math.floor(Date.now() / 60000)}`,
-        { cache: "no-store" },
+  };
+  const loadSteam = async (data = null) => {
+    const box = document.getElementById("steam-stats");
+    if (!box) return;
+    if (!data) {
+      box.replaceChildren(
+        make(
+          "p",
+          "text-gray-400 animate-pulse col-span-full",
+          "Loading Steam stats…",
+        ),
       );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+    }
+    try {
+      if (!data) {
+        const res = await fetch("/api/steam", { cache: "no-store" });
+        if (!res.ok) {
+          let message = `HTTP ${res.status}`;
+          try {
+            const errorBody = await res.json();
+            if (errorBody && typeof errorBody.error === "string") {
+              message = errorBody.error;
+            }
+          } catch {}
+          throw new Error(message);
+        }
+        data = await res.json();
+      }
       const profile = data.profile;
       const stats = data.stats ?? {};
       const level = data.level ?? null;
@@ -1417,25 +1439,35 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       window.setTimeout(measureComments, 100);
       if (typeof ResizeObserver !== "undefined") {
-        new ResizeObserver(measureComments).observe(box);
+        if (steamResizeObserver) steamResizeObserver.disconnect();
+        steamResizeObserver = new ResizeObserver(measureComments);
+        steamResizeObserver.observe(box);
       } else {
         window.addEventListener("resize", measureComments);
       }
     } catch (e) {
       console.warn("Failed to load Steam data:", e);
-      box.replaceChildren(
-        make(
-          "p",
-          "text-gray-400 col-span-full",
-          "Steam stats unavailable right now.",
-        ),
-      );
+      steamShowError();
     }
   };
 
   refreshNowPlaying();
   setInterval(refreshNowPlaying, 5 * 1000);
   loadSteam();
+  if (typeof EventSource !== "undefined") {
+    const steamEvents = new EventSource("/api/steam/events");
+    steamEvents.addEventListener("snapshot", (event) => {
+      try {
+        loadSteam(JSON.parse(event.data));
+      } catch (e) {
+        console.warn("Failed to parse Steam snapshot:", e);
+        steamShowError();
+      }
+    });
+    steamEvents.addEventListener("unavailable", () => steamShowError());
+    steamEvents.onerror = () => steamShowError();
+    window.addEventListener("pagehide", () => steamEvents.close());
+  }
 
   Lanyard.init();
 });
