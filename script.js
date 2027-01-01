@@ -1159,12 +1159,26 @@ document.addEventListener("DOMContentLoaded", function () {
         : "—";
       const statList = (rows) => {
         const dl = make("dl", "flex flex-1 flex-col justify-between gap-2");
-        for (const [label, value] of rows) {
+        for (const [label, value, href] of rows) {
           const row = make("div", "grid grid-cols-2 items-baseline gap-x-8");
-          row.append(
-            make("dt", "text-gray-400 text-sm", label),
-            make("dd", "font-display font-semibold text-xl", value),
-          );
+          const dt = make("dt", "text-gray-400 text-sm");
+          const dd = make("dd", "font-display font-semibold text-xl");
+          if (href) {
+            for (const [cell, text] of [
+              [dt, label],
+              [dd, value],
+            ]) {
+              const link = make("a", linkClass, text);
+              link.href = href;
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              cell.append(link);
+            }
+          } else {
+            dt.textContent = label;
+            dd.textContent = value;
+          }
+          row.append(dt, dd);
           dl.append(row);
         }
         return dl;
@@ -1198,7 +1212,7 @@ document.addEventListener("DOMContentLoaded", function () {
         statList([
           ["Member since", memberSince],
           ["Location", profile.location ?? "—"],
-          ["Games", shown(stats.games)],
+          ["Games", shown(stats.games), `${CONFIG.steamProfileUrl}/games/?tab=all`],
           ["Badges", shown(stats.badges)],
           ["Level", shown(level)],
           ["Friends", shown(stats.friends)],
