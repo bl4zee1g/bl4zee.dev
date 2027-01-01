@@ -8,6 +8,7 @@ const CONFIG = {
   koitoUrl: "https://koito.bl4zee.dev",
   scrobbleUser: "bl4zee",
   scrobbleAvatar: "https://bl4z.ee/u/jorBDR.webp",
+  steamProfileUrl: "https://steamcommunity.com/id/bl4zee1g",
 };
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -682,6 +683,17 @@ document.addEventListener("DOMContentLoaded", function () {
     if (text != null) node.textContent = text;
     return node;
   };
+  const shown = (n) => (n == null ? "—" : n.toLocaleString());
+  const statGrid = (rows) => {
+    const dl = make("dl", "grid grid-cols-2 items-baseline gap-x-8 gap-y-1");
+    for (const [label, value] of rows) {
+      dl.append(
+        make("dt", "text-gray-400 text-sm", label),
+        make("dd", "font-display font-semibold text-xl", value),
+      );
+    }
+    return dl;
+  };
 
   // Koito image paths are relative to the instance. Placeholder IDs mean no artwork.
   const coverUrl = (image) =>
@@ -805,20 +817,6 @@ document.addEventListener("DOMContentLoaded", function () {
           : `on a ${data.currentStreak} day listening streak`;
       names.append(name, make("p", "text-gray-400", subtitle));
       header.append(avatar, names);
-      const statGrid = (rows) => {
-        const dl = make(
-          "dl",
-          "grid grid-cols-2 items-baseline gap-x-8 gap-y-1",
-        );
-        for (const [label, value] of rows) {
-          dl.append(
-            make("dt", "text-gray-400 text-sm", label),
-            make("dd", "font-display font-semibold text-xl", value),
-          );
-        }
-        return dl;
-      };
-      const shown = (n) => (n == null ? "—" : n.toLocaleString());
       const fixed = (n) => (n == null ? "—" : n.toFixed(1));
       const busiest = data.last30?.busiest;
       const busiestText = busiest
@@ -1009,8 +1007,239 @@ document.addEventListener("DOMContentLoaded", function () {
       pollSpinner.classList.add("hidden");
     }
   };
+  // Steam: public profile snapshot written by the homelab (scripts/steam-stats).
+  const loadSteam = async () => {
+    const box = document.getElementById("steam-stats");
+    if (!box) return;
+    box.replaceChildren(
+      make(
+        "p",
+        "text-gray-400 animate-pulse col-span-full",
+        "Loading Steam stats…",
+      ),
+    );
+    try {
+      const res = await fetch("steam.json", { cache: "no-cache" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const profile = data.profile;
+      const stats = data.stats ?? {};
+      const level = data.level ?? {};
+
+      // Left: profile and totals
+      const left = make("div", "flex flex-col");
+      const header = make("div", "flex items-center gap-5 mb-8");
+      const avatar = make(
+        "img",
+        "w-20 h-20 rounded-full border border-gray-700/50 shrink-0",
+      );
+      if (profile.avatar) avatar.src = profile.avatar;
+      avatar.alt = `${profile.persona} avatar`;
+      avatar.width = 80;
+      avatar.height = 80;
+      const names = make("div");
+      const name = make(
+        "a",
+        "font-display font-bold text-2xl hover:text-lavender-400 transition-colors",
+        profile.persona,
+      );
+      name.href = CONFIG.steamProfileUrl;
+      name.target = "_blank";
+      name.rel = "noopener noreferrer";
+      const statusText =
+        profile.onlineState === "in-game"
+          ? "In-game"
+          : profile.onlineState === "online"
+            ? "Online"
+            : "Offline";
+      const subtitle =
+        level.level == null
+          ? statusText
+          : `${statusText} · Level ${level.level}`;
+      names.append(name, make("p", "text-gray-400", subtitle));
+      header.append(avatar, names);
+      const memberSince = profile.memberSince
+        ? new Date(profile.memberSince).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+            timeZone: "UTC",
+          })
+        : "—";
+      left.append(
+        header,
+        make("h3", "font-display font-semibold mb-2", "All time"),
+        statGrid([
+          ["Games", shown(stats.games)],
+          ["Badges", shown(stats.badges)],
+          ["Level", shown(level.level)],
+          ["Friends", shown(stats.friends)],
+        ]),
+        make("h3", "font-display font-semibold mb-2 mt-4", "Community"),
+        statGrid([
+          ["Screenshots", shown(stats.screenshots)],
+          ["Videos", shown(stats.videos)],
+          ["Reviews", shown(stats.reviews)],
+          ["Groups", shown(stats.groups)],
+        ]),
+        make("h3", "font-display font-semibold mb-2 mt-4", "Profile"),
+        statGrid([
+          ["Member since", memberSince],
+          ["Location", profile.location ?? "—"],
+        ]),
+      );
+
+      // Middle: most recently unlocked badges
+      const middle = make("div", "flex flex-col");
+      middle.append(
+        make("h3", "font-display font-semibold mb-3", "Recent badges"),
+      );
+      const badges = data.recentBadges ?? [];
+      if (!badges.length) {
+        middle.append(make("p", "text-gray-400", "No badges found"));
+      } else {
+        const list = make(
+          "ol",
+          "text-gray-300 text-lg flex flex-col justify-between flex-1",
+        );
+        for (const badge of badges) {
+          const li = make("li", "flex items-center gap-3");
+          const frame = make(
+            "div",
+            "w-10 h-10 rounded-lg border border-gray-700/50 bg-gray-800/50 shrink-0 overflow-hidden",
+          );
+          if (badge.icon) {
+            const img = make("img", "w-full h-full object-contain");
+            img.src = badge.icon;
+            img.alt = `${badge.name} badge`;
+            img.width = 40;
+            img.height = 40;
+            img.loading = "lazy";
+            frame.append(img);
+          }
+          const badgeLink = make(
+            "a",
+            `min-w-0 flex-1 truncate ${linkClass}`,
+            badge.name,
+          );
+          if (badge.url) {
+            badgeLink.href = badge.url;
+            badgeLink.target = "_blank";
+            badgeLink.rel = "noopener noreferrer";
+          }
+          li.append(
+            frame,
+            badgeLink,
+            make(
+              "span",
+              "text-gray-500 text-sm shrink-0",
+              badge.xp == null ? "" : `· ${badge.xp.toLocaleString()} XP`,
+            ),
+          );
+          list.append(li);
+        }
+        middle.append(list);
+      }
+
+      // Right: currently playing (when in-game) above recent reviews
+      const right = make("div", "min-w-0 flex flex-col");
+      if (profile.onlineState === "in-game" && profile.currentGame) {
+        const nowBox = make("div", "min-w-0 mb-4");
+        const heading = make(
+          "h3",
+          "font-display font-semibold mb-3 flex items-center gap-2",
+        );
+        heading.append(
+          make("span", "w-2 h-2 rounded-full bg-lavender-400 animate-pulse"),
+          "Currently playing",
+        );
+        nowBox.append(
+          heading,
+          make("p", "text-[15px] font-semibold", profile.currentGame),
+        );
+        right.append(nowBox);
+      }
+      right.append(
+        make("h3", "font-display font-semibold mb-3", "Recent reviews"),
+      );
+      const reviews = data.recentReviews ?? [];
+      if (!reviews.length) {
+        right.append(make("p", "text-gray-400", "No reviews yet"));
+      } else {
+        const list = make("ul", "flex flex-col justify-between flex-1");
+        for (const review of reviews) {
+          const storeUrl = `https://store.steampowered.com/app/${review.appId}/`;
+          const li = make("li", "flex items-center gap-4");
+          const frame = make(
+            "a",
+            "w-[104px] h-[40px] rounded-lg border border-gray-700/50 bg-gray-800/50 shrink-0 overflow-hidden block",
+          );
+          frame.href = storeUrl;
+          frame.target = "_blank";
+          frame.rel = "noopener noreferrer";
+          if (review.cover) {
+            const img = make("img", "w-full h-full object-cover");
+            img.src = review.cover;
+            img.alt = `${review.game ?? "Game"} cover`;
+            img.width = 104;
+            img.height = 40;
+            img.loading = "lazy";
+            frame.append(img);
+          }
+          const info = make("div", "min-w-0 flex-1");
+          const title = make("p", "text-[15px] font-semibold truncate");
+          const gameLink = make(
+            "a",
+            linkClass,
+            review.game ?? `App ${review.appId}`,
+          );
+          gameLink.href = storeUrl;
+          gameLink.target = "_blank";
+          gameLink.rel = "noopener noreferrer";
+          title.append(gameLink);
+          const meta = [
+            review.recommended ? "Recommended" : "Not recommended",
+            review.hours == null
+              ? null
+              : `${review.hours.toLocaleString()} hrs on record`,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          info.append(title, make("p", "text-gray-400 text-sm truncate", meta));
+          const when = review.posted
+            ? new Date(review.posted).toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+                timeZone: "UTC",
+              })
+            : "";
+          li.append(
+            frame,
+            info,
+            make("p", "text-gray-400 text-sm shrink-0 text-right", when),
+          );
+          list.append(li);
+        }
+        right.append(list);
+      }
+
+      box.replaceChildren(left, middle, right);
+    } catch (e) {
+      console.warn("Failed to load Steam data:", e);
+      box.replaceChildren(
+        make(
+          "p",
+          "text-gray-400 col-span-full",
+          "Steam stats unavailable right now.",
+        ),
+      );
+    }
+  };
+
   refreshNowPlaying();
   setInterval(refreshNowPlaying, 5 * 1000);
+  loadSteam();
 
   Lanyard.init();
 });

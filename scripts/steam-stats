@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Snapshot public Steam profile stats into the site as steam.json.
+
+Run from a timer: writes steam.json atomically and leaves the previous
+snapshot untouched on any failure. Skips work when the snapshot is younger
+than STEAM_MIN_INTERVAL seconds unless --force is passed.
+
+Env: STEAM_URL (profile URL), SITE_DIR, STEAM_MIN_INTERVAL.
+"""
+import datetime
+import html
+import json
+import os
+import re
+import sys
+import tempfile
+import time
+import urllib.request
+import xml.etree.ElementTree as ET
+
+PROFILE_URL = os.environ.get(
+    "STEAM_URL", "https://steamcommunity.com/id/bl4zee1g"
+).rstrip("/")
+SITE_DIR = os.environ.get("SITE_DIR", os.path.expanduser("~/data/bl4zee.dev"))
+OUT = os.path.join(SITE_DIR, "steam.json")
+MIN_INTERVAL = int(os.environ.get("STEAM_MIN_INTERVAL", "300"))
+TIMEOUT = 15
+UA = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+BADGES_SHOWN = 8
+
+
+def fetch(url):
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9"},
+    )
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as res:
+        if res.status != 200:
+            raise RuntimeError(f"HTTP {res.status} from {url}")
+        return res.read().decode("utf-8", "replace")
+
+
+def plain(markup):
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", markup)).split())
+
+
+def to_int(value):
+    return int(value.replace(",", "")) if value else None
+
+
+def parse_profile():
+    root = ET.fromstring(fetch(f"{PROFILE_URL}?xml=1"))
+
+    def field(name):
+        return (root.findtext(name) or "").strip()
+
+    if field("privacyState") != "public":
+        raise RuntimeError("profile is not public")
+    steam_id = field("steamID64")
+    persona = field("steamID")
+    if not steam_id or not persona:
+        raise RuntimeError("profile XML missing identity")
+    online = field("onlineState") or "offline"
+    current_game = None
+    if online == "in-game":
+        state = re.sub(
+            r"^In-Game\s*(?:<br\s*/?>)?\s*",
+            "",
+            field("stateMessage"),
+            flags=re.I,
+        )
+        current_game = plain(state) or None
+    return {
+        "persona": persona,
+        "avatar": field("avatarMedium") or field("avatarFull") or None,
+        "steamId64": steam_id,
+        "onlineState": online,
+        "currentGame": current_game,
+        "memberSince": normalize_date(field("memberSince"))
+        if field("memberSince")
+        else None,
+        "location": field("location") or None,
+    }
+
+
+def parse_counts(page):
+    counts = {}
+    for block in re.split(r'class="profile_count_link ellipsis"', page)[1:]:
+        label = re.search(r'class="count_link_label">([^<]+)<', block)
+        total = re.search(
+            r'class="profile_count_link_total">(.*?)</span>', block, re.S
+        )
+        if not label or not total:
+            continue
+        num = re.search(r"\d[\d,]*", total.group(1))
+        counts[html.unescape(label.group(1)).strip().lower()] = (
+            to_int(num.group(0)) if num else None
+        )
+    return counts
+
+
+def parse_badges(page):
+    level = to_int(
+        m.group(1)
+        if (
+            m := re.search(
+                r'profile_xp_block_level">.*?friendPlayerLevelNum">(\d+)<',
+                page,
+                re.S,
+            )
+        )
+        else None
+    )
+    xp = to_int(
+        m.group(1)
+        if (m := re.search(r'profile_xp_block_xp">\s*XP\s*([\d,]+)', page))
+        else None
+    )
+    remaining = re.search(r"([\d,]+)\s*XP to reach Level\s*(\d+)", page)
+    progress = re.search(
+        r'profile_xp_block_remaining_bar_progress"\s+style="width:\s*(\d+)%',
+        page,
+    )
+
+    starts = [
+        m.start() for m in re.finditer(r'<div[^>]*class="badge_row is_link"', page)
+    ]
+    badges = []
+    for i, start in enumerate(starts):
+        block = page[start : starts[i + 1] if i + 1 < len(starts) else len(page)]
+        title = re.search(
+            r'class="badge_title">\s*(.*?)(?:&nbsp;|<span)', block, re.S
+        )
+        if not title:
+            continue
+        icon = re.search(r'data-delayed-image="([^"]+)"', block) or re.search(
+            r'<img[^>]+src="([^"]+)"[^>]*class="badge_icon"', block
+        )
+        url = re.search(r'class="badge_row_overlay" href="([^"]+)"', block)
+        xp_match = re.search(r"([\d,]+)\s*XP", block)
+        unlocked = re.search(r"Unlocked ([^<]+)", block)
+        badges.append(
+            {
+                "name": plain(title.group(1)),
+                "icon": icon.group(1) if icon else None,
+                "url": url.group(1) if url else None,
+                "xp": to_int(xp_match.group(1)) if xp_match else None,
+                "unlocked": unlocked.group(1).strip() if unlocked else None,
+            }
+        )
+        if len(badges) == BADGES_SHOWN:
+            break
+
+    level_info = {
+        "level": level,
+        "xp": xp,
+        "xpRemaining": to_int(remaining.group(1)) if remaining else None,
+        "nextLevel": int(remaining.group(2)) if remaining else None,
+        "progress": int(progress.group(1)) if progress else None,
+    }
+    return level_info, badges
+
+
+def normalize_date(value):
+    value = value.strip()
+    for fmt in ("%d %B, %Y", "%B %d, %Y", "%d %B %Y"):
+        try:
+            return datetime.datetime.strptime(value, fmt).date().isoformat()
+        except ValueError:
+            pass
+    return value
+
+
+def parse_reviews(page):
+    reviews = []
+    for block in re.split(r'<div[^>]*class="review_box"[^>]*>', page)[1:]:
+        app = re.search(r"steamcommunity\.com/app/(\d+)", block)
+        if not app:
+            continue
+        cover = re.search(r'class="game_capsule"\s*src="([^"]+)"', block)
+        hours = re.search(r"([\d,.]+)\s*hrs on record", block)
+        posted = re.search(r"Posted ([^<]+?)(?:\.|<)", block)
+        link = re.search(
+            r'href="(https://steamcommunity\.com/[^"]+/recommended/\d+/)"', block
+        )
+        reviews.append(
+            {
+                "appId": int(app.group(1)),
+                "game": None,
+                "cover": cover.group(1) if cover else None,
+                "url": link.group(1)
+                if link
+                else f"https://steamcommunity.com/app/{app.group(1)}",
+                "recommended": bool(re.search(r"icon_thumbsUp\.png", block)),
+                "hours": float(hours.group(1).replace(",", ""))
+                if hours
+                else None,
+                "posted": normalize_date(posted.group(1)) if posted else None,
+            }
+        )
+    return reviews
+
+
+def app_name(app_id):
+    data = json.loads(
+        fetch(
+            "https://store.steampowered.com/api/appdetails"
+            f"?appids={app_id}&filters=basic&l=english"
+        )
+    )
+    entry = data.get(str(app_id)) or {}
+    return (entry.get("data") or {}).get("name") if entry.get("success") else None
+
+
+def main():
+    if "--force" not in sys.argv[1:] and os.path.exists(OUT):
+        if time.time() - os.path.getmtime(OUT) < MIN_INTERVAL:
+            return
+
+    profile = parse_profile()
+    counts = parse_counts(fetch(f"{PROFILE_URL}/?l=english"))
+    if counts.get("games") is None or counts.get("badges") is None:
+        raise RuntimeError("profile game/badge counts not found")
+
+    level, recent_badges = parse_badges(fetch(f"{PROFILE_URL}/badges/?l=english"))
+
+    recent_reviews = parse_reviews(fetch(f"{PROFILE_URL}/reviews/?l=english"))
+    for review in recent_reviews:
+        try:
+            review["game"] = app_name(review["appId"])
+        except Exception as e:  # name lookup is optional; keep the row
+            print(
+                f"warning: app name lookup {review['appId']} failed: {e}",
+                file=sys.stderr,
+            )
+
+    snapshot = {
+        "updated": datetime.datetime.now(datetime.timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        ),
+        "profile": profile,
+        "level": level,
+        "stats": {
+            key: counts.get(key)
+            for key in (
+                "games",
+                "badges",
+                "friends",
+                "screenshots",
+                "videos",
+                "reviews",
+                "guides",
+                "artwork",
+                "groups",
+            )
+        },
+        "recentBadges": recent_badges,
+        "recentReviews": recent_reviews,
+    }
+
+    os.makedirs(SITE_DIR, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=SITE_DIR, prefix=".steam.json.")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(snapshot, f, indent=2)
+            f.write("\n")
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, OUT)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    print(
+        f"wrote Steam stats ({counts.get('games')} games, "
+        f"{len(recent_reviews)} reviews) to {OUT}"
+    )
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:
+        print(f"steam-stats: {e}", file=sys.stderr)
+        sys.exit(1)
