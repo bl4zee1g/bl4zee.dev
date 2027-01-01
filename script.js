@@ -1069,24 +1069,31 @@ document.addEventListener("DOMContentLoaded", function () {
       name.target = "_blank";
       name.rel = "noopener noreferrer";
       const statusText = profile.currentGame
-        ? `Playing ${profile.currentGame}`
+        ? "In-Game"
         : profile.onlineState === "online"
           ? "Online"
           : "Offline";
-      const statusLine = make("p", "text-gray-400 truncate", statusText);
-      if (profile.currentGame) statusLine.title = `Playing ${profile.currentGame}`;
-      names.append(name, statusLine);
+      names.append(name, make("p", "text-gray-400", statusText));
       if (level != null) {
         names.append(make("p", "text-gray-400", `Level ${level}`));
       }
       header.append(avatarWrap, names);
       const head = make("div");
       head.append(header);
+      if (profile.currentGame) {
+        const playing = make(
+          "p",
+          "text-gray-300 text-[13px] leading-snug truncate mt-1",
+          `Playing ${profile.currentGame}`,
+        );
+        playing.title = `Playing ${profile.currentGame}`;
+        head.append(playing);
+      }
       const badge = data.featuredBadge;
       if (badge) {
         const badgeLink = make(
           "a",
-          "flex w-full items-center gap-3 mt-4 rounded-xl border border-gray-700/50 bg-gray-800/40 px-3 py-2.5 text-base text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
+          "flex w-full items-center gap-3 mt-3 rounded-xl border border-gray-700/50 bg-gray-800/40 px-3 py-2.5 text-base text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
         );
         if (badge.url) {
           badgeLink.href = badge.url;
@@ -1095,7 +1102,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         badgeLink.title = "Featured badge";
         if (badge.icon) {
-          const img = make("img", "w-9 h-9 object-contain shrink-0");
+          const img = make("img", "w-9 h-9 object-contain shrink-0 scale-[1.2]");
           img.src = badge.icon;
           img.alt = `${badge.name} badge`;
           img.width = 36;
