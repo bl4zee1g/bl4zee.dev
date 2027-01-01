@@ -19,6 +19,7 @@ import time
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from html.parser import HTMLParser
 
 PROFILE_URL = os.environ.get(
     "STEAM_URL", "https://steamcommunity.com/id/bl4zee1g"
@@ -34,7 +35,6 @@ UA = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
-BADGES_SHOWN = 8
 RECENT_PLAYS_SHOWN = 4
 
 
@@ -71,7 +71,7 @@ def parse_profile():
         raise RuntimeError("profile XML missing identity")
     return {
         "persona": persona,
-        "avatar": field("avatarMedium") or field("avatarFull") or None,
+        "avatar": field("avatarFull") or field("avatarMedium") or None,
         "steamId64": steam_id,
         "memberSince": normalize_date(field("memberSince"))
         if field("memberSince")
@@ -96,66 +96,169 @@ def parse_counts(page):
     return counts
 
 
-def parse_badges(page):
-    level = to_int(
-        m.group(1)
-        if (
-            m := re.search(
-                r'profile_xp_block_level">.*?friendPlayerLevelNum">(\d+)<',
-                page,
-                re.S,
-            )
-        )
-        else None
-    )
-    xp = to_int(
-        m.group(1)
-        if (m := re.search(r'profile_xp_block_xp">\s*XP\s*([\d,]+)', page))
-        else None
-    )
-    remaining = re.search(r"([\d,]+)\s*XP to reach Level\s*(\d+)", page)
-    progress = re.search(
-        r'profile_xp_block_remaining_bar_progress"\s+style="width:\s*(\d+)%',
-        page,
+def is_steamstatic(url):
+    parsed = urllib.parse.urlparse(url)
+    host = parsed.hostname or ""
+    return url.startswith("https://") and (
+        host == "steamstatic.com" or host.endswith(".steamstatic.com")
     )
 
-    starts = [
-        m.start() for m in re.finditer(r'<div[^>]*class="badge_row is_link"', page)
-    ]
-    badges = []
-    for i, start in enumerate(starts):
-        block = page[start : starts[i + 1] if i + 1 < len(starts) else len(page)]
-        title = re.search(
-            r'class="badge_title">\s*(.*?)(?:&nbsp;|<span)', block, re.S
+
+def parse_avatar_frame(page):
+    block = re.search(
+        r'<div class="profile_avatar_frame">\s*<picture>(.*?)</picture>',
+        page,
+        re.S,
+    )
+    if not block:
+        return None
+    b = block.group(1)
+    static = re.search(
+        r'<source\s+media="\(prefers-reduced-motion: reduce\)"\s+'
+        r'srcset="([^"]+)"',
+        b,
+    )
+    animated = re.search(r'<img\s+src="([^"]+)"', b) or re.search(
+        r'<source\s+srcset="([^"]+)"', b
+    )
+    frame = {
+        "static": static.group(1) if static else None,
+        "animated": animated.group(1) if animated else None,
+    }
+    frame = {
+        key: (value if value and is_steamstatic(value) else None)
+        for key, value in frame.items()
+    }
+    return frame if any(frame.values()) else None
+
+
+def parse_level(page):
+    match = re.search(
+        r'persona_level_btn.*?friendPlayerLevelNum">(\d+)<', page, re.S
+    )
+    return int(match.group(1)) if match else None
+
+
+def parse_featured_badge(page):
+    block = re.search(
+        r'<div class="profile_header_badge">(.*?)</div>\s*'
+        r'<div class="profile_header_actions">',
+        page,
+        re.S,
+    )
+    if not block:
+        return None
+    badge = block.group(1)
+    name = re.search(r'class="name ellipsis">(.*?)</div>', badge, re.S)
+    if not name:
+        return None
+    icon = re.search(r'<img src="([^"]+)"', badge)
+    url = re.search(r'href="([^"]+)"', badge)
+    xp = re.search(r'class="xp">([\d,]+)', badge)
+    return {
+        "name": plain(name.group(1)),
+        "icon": icon.group(1) if icon else None,
+        "url": url.group(1) if url else None,
+        "xp": to_int(xp.group(1)) if xp else None,
+    }
+
+
+class CommentParts(HTMLParser):
+    """Turn a Steam comment's HTML into safe text and emoticon image parts."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self._text = []
+
+    def _flush(self):
+        text = " ".join("".join(self._text).split())
+        if text:
+            self.parts.append({"type": "text", "text": text})
+        self._text = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "img":
+            self._flush()
+            a = dict(attrs)
+            src = a.get("src") or ""
+            alt = a.get("alt") or ""
+            if is_steamstatic(src) and urllib.parse.urlparse(src).path.startswith(
+                "/economy/emoticon/"
+            ):
+                self.parts.append({"type": "emoticon", "src": src, "alt": alt})
+            elif alt:
+                self._text.append(f" {alt} ")
+        elif tag in ("br", "p", "div", "blockquote"):
+            self._text.append(" ")
+
+    def handle_endtag(self, tag):
+        if tag in ("p", "div", "blockquote"):
+            self._text.append(" ")
+
+    def handle_data(self, data):
+        self._text.append(data)
+
+    def result(self):
+        self._flush()
+        return self.parts
+
+
+def parse_comments(page):
+    count_match = re.search(
+        r'"commentthreadid":"\d+","total_count":(\d+)', page
+    )
+    total = int(count_match.group(1)) if count_match else None
+    comments = []
+    blocks = re.split(
+        r'(?=<div[^>]*class="commentthread_comment responsive_body_text)', page
+    )[1:]
+    for block in blocks:
+        author = re.search(
+            r'class="hoverunderline commentthread_author_link"[^>]*'
+            r'href="([^"]+)"[^>]*>\s*(?:<bdi>)?(.*?)(?:</bdi>)?</a>',
+            block,
+            re.S,
         )
-        if not title:
+        avatar = re.search(r'<img src="(https://avatars[^"]+)"', block)
+        timestamp = re.search(
+            r'commentthread_comment_timestamp" title="[^"]*" '
+            r'data-timestamp="(\d+)"',
+            block,
+        )
+        body = re.search(
+            r'class="commentthread_comment_text"[^>]*>(.*?)</div>', block, re.S
+        )
+        if not author or not body:
             continue
-        icon = re.search(r'data-delayed-image="([^"]+)"', block) or re.search(
-            r'<img[^>]+src="([^"]+)"[^>]*class="badge_icon"', block
-        )
-        url = re.search(r'class="badge_row_overlay" href="([^"]+)"', block)
-        xp_match = re.search(r"([\d,]+)\s*XP", block)
-        unlocked = re.search(r"Unlocked ([^<]+)", block)
-        badges.append(
+        parser = CommentParts()
+        parser.feed(body.group(1))
+        author_url = author.group(1)
+        author_host = urllib.parse.urlparse(author_url).hostname or ""
+        comments.append(
             {
-                "name": plain(title.group(1)),
-                "icon": icon.group(1) if icon else None,
-                "url": url.group(1) if url else None,
-                "xp": to_int(xp_match.group(1)) if xp_match else None,
-                "unlocked": unlocked.group(1).strip() if unlocked else None,
+                "author": plain(author.group(2)),
+                "authorUrl": (
+                    author_url
+                    if author_url.startswith("https://")
+                    and (
+                        author_host == "steamcommunity.com"
+                        or author_host.endswith(".steamcommunity.com")
+                    )
+                    else None
+                ),
+                "avatar": avatar.group(1) if avatar else None,
+                "time": (
+                    datetime.datetime.fromtimestamp(
+                        int(timestamp.group(1)), datetime.timezone.utc
+                    ).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    if timestamp
+                    else None
+                ),
+                "parts": parser.result(),
             }
         )
-        if len(badges) == BADGES_SHOWN:
-            break
-
-    level_info = {
-        "level": level,
-        "xp": xp,
-        "xpRemaining": to_int(remaining.group(1)) if remaining else None,
-        "nextLevel": int(remaining.group(2)) if remaining else None,
-        "progress": int(progress.group(1)) if progress else None,
-    }
-    return level_info, badges
+    return comments, total
 
 
 def normalize_date(value):
@@ -237,11 +340,14 @@ def main():
             return
 
     profile = parse_profile()
-    counts = parse_counts(fetch(f"{PROFILE_URL}/?l=english"))
+    profile_page = fetch(f"{PROFILE_URL}/?l=english")
+    counts = parse_counts(profile_page)
     if counts.get("games") is None or counts.get("badges") is None:
         raise RuntimeError("profile game/badge counts not found")
-
-    level, recent_badges = parse_badges(fetch(f"{PROFILE_URL}/badges/?l=english"))
+    level = parse_level(profile_page)
+    featured_badge = parse_featured_badge(profile_page)
+    profile["avatarFrame"] = parse_avatar_frame(profile_page)
+    comments, comment_count = parse_comments(profile_page)
 
     key = steam_api_key()
     if not key:
@@ -254,7 +360,11 @@ def main():
     profile.update(
         {
             "persona": summary.get("personaname") or profile["persona"],
-            "avatar": summary.get("avatarmedium") or profile["avatar"],
+            "avatar": (
+                summary.get("avatarfull")
+                or summary.get("avatarmedium")
+                or profile["avatar"]
+            ),
             "onlineState": (
                 "in-game"
                 if game
@@ -271,6 +381,7 @@ def main():
         ),
         "profile": profile,
         "level": level,
+        "featuredBadge": featured_badge,
         "stats": {
             key: counts.get(key)
             for key in (
@@ -285,7 +396,8 @@ def main():
                 "groups",
             )
         },
-        "recentBadges": recent_badges,
+        "comments": comments,
+        "commentCount": comment_count,
         "recentPlays": recent_plays,
     }
 

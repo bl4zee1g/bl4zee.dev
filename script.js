@@ -1024,20 +1024,42 @@ document.addEventListener("DOMContentLoaded", function () {
       const data = await res.json();
       const profile = data.profile;
       const stats = data.stats ?? {};
-      const level = data.level ?? {};
+      const level = data.level ?? null;
 
       // Left: profile and totals
       const left = make("div", "flex flex-col justify-between");
       const header = make("div", "flex items-center gap-5");
+      const avatarWrap = make("div", "relative w-20 h-20 shrink-0");
       const avatar = make(
         "img",
-        "w-20 h-20 rounded-full border border-gray-700/50 shrink-0",
+        `w-full h-full object-cover${
+          profile.avatarFrame ? "" : " rounded-xl border border-gray-700/50"
+        }`,
       );
       if (profile.avatar) avatar.src = profile.avatar;
       avatar.alt = `${profile.persona} avatar`;
       avatar.width = 80;
       avatar.height = 80;
-      const names = make("div");
+      avatarWrap.append(avatar);
+      const frame = profile.avatarFrame;
+      if (frame) {
+        const picture = document.createElement("picture");
+        picture.style.cssText =
+          "position:absolute;left:50%;top:50%;width:122%;height:122%;transform:translate(-50%,-50%);pointer-events:none;";
+        if (frame.static) {
+          const source = document.createElement("source");
+          source.media = "(prefers-reduced-motion: reduce)";
+          source.srcset = frame.static;
+          picture.append(source);
+        }
+        const frameImg = make("img", "w-full h-full object-contain");
+        frameImg.src = frame.animated ?? frame.static;
+        frameImg.alt = "";
+        frameImg.loading = "lazy";
+        picture.append(frameImg);
+        avatarWrap.append(picture);
+      }
+      const names = make("div", "min-w-0");
       const name = make(
         "a",
         "font-display font-bold text-2xl hover:text-lavender-400 transition-colors",
@@ -1053,11 +1075,42 @@ document.addEventListener("DOMContentLoaded", function () {
             ? "Online"
             : "Offline";
       const subtitle =
-        level.level == null
-          ? statusText
-          : `${statusText} · Level ${level.level}`;
+        level == null ? statusText : `${statusText} · Level ${level}`;
       names.append(name, make("p", "text-gray-400", subtitle));
-      header.append(avatar, names);
+      const badge = data.featuredBadge;
+      if (badge) {
+        const badgeLink = make(
+          "a",
+          "flex w-fit max-w-full items-center gap-1.5 mt-2 text-[13px] text-gray-300 hover:text-lavender-400 transition-colors",
+        );
+        if (badge.url) {
+          badgeLink.href = badge.url;
+          badgeLink.target = "_blank";
+          badgeLink.rel = "noopener noreferrer";
+        }
+        badgeLink.title = "Featured badge";
+        if (badge.icon) {
+          const img = make("img", "w-[18px] h-[18px] object-contain shrink-0");
+          img.src = badge.icon;
+          img.alt = `${badge.name} badge`;
+          img.width = 18;
+          img.height = 18;
+          img.loading = "lazy";
+          badgeLink.append(img);
+        }
+        badgeLink.append(make("span", "min-w-0 truncate", badge.name));
+        if (badge.xp != null) {
+          badgeLink.append(
+            make(
+              "span",
+              "text-gray-500 text-[11px] shrink-0",
+              `${badge.xp.toLocaleString()} XP`,
+            ),
+          );
+        }
+        names.append(badgeLink);
+      }
+      header.append(avatarWrap, names);
       const memberSince = profile.memberSince
         ? new Date(profile.memberSince).toLocaleDateString("en-US", {
             month: "short",
@@ -1079,7 +1132,7 @@ document.addEventListener("DOMContentLoaded", function () {
         statSection("All time", [
           ["Games", shown(stats.games)],
           ["Badges", shown(stats.badges)],
-          ["Level", shown(level.level)],
+          ["Level", shown(level)],
           ["Friends", shown(stats.friends)],
         ]),
         statSection("Community", [
@@ -1094,53 +1147,110 @@ document.addEventListener("DOMContentLoaded", function () {
         ]),
       );
 
-      // Middle: most recently unlocked badges
+      // Middle: most recent profile comments
+      const timeAgo = (iso) => {
+        const ms = Date.parse(iso);
+        if (!Number.isFinite(ms)) return "";
+        const mins = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+        if (mins < 1) return "just now";
+        if (mins < 60) return `${mins} min ago`;
+        const hours = Math.floor(mins / 60);
+        if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+        const days = Math.floor(hours / 24);
+        if (days < 7) return `${days} ${days === 1 ? "day" : "days"} ago`;
+        return new Date(ms).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          timeZone: "UTC",
+        });
+      };
       const middle = make("div", "flex flex-col");
-      middle.append(
-        make("h3", "font-display font-semibold mb-3", "Recent badges"),
+      const comments = data.comments ?? [];
+      const commentsHeading = make(
+        "div",
+        "flex items-baseline justify-between gap-3 mb-3",
       );
-      const badges = data.recentBadges ?? [];
-      if (!badges.length) {
-        middle.append(make("p", "text-gray-400", "No badges found"));
+      commentsHeading.append(
+        make("h3", "font-display font-semibold", "Recent comments"),
+        make(
+          "span",
+          "text-gray-500 text-xs shrink-0",
+          data.commentCount
+            ? `latest ${comments.length} of ${data.commentCount.toLocaleString()}`
+            : `latest ${comments.length}`,
+        ),
+      );
+      middle.append(commentsHeading);
+      if (!comments.length) {
+        middle.append(make("p", "text-gray-400", "No comments yet"));
       } else {
-        const list = make(
-          "ol",
-          "text-gray-300 text-lg flex flex-col justify-between flex-1",
-        );
-        for (const badge of badges) {
-          const li = make("li", "flex items-center gap-3");
-          const frame = make(
-            "div",
-            "w-10 h-10 rounded-lg border border-gray-700/50 bg-gray-800/50 shrink-0 overflow-hidden",
-          );
-          if (badge.icon) {
-            const img = make("img", "w-full h-full object-contain");
-            img.src = badge.icon;
-            img.alt = `${badge.name} badge`;
-            img.width = 40;
-            img.height = 40;
-            img.loading = "lazy";
-            frame.append(img);
-          }
-          const badgeLink = make(
+        const list = make("ol", "flex flex-col justify-between flex-1 gap-3");
+        for (const comment of comments) {
+          const li = make("li", "flex gap-3");
+          const avatarLink = make(
             "a",
-            `min-w-0 flex-1 truncate ${linkClass}`,
-            badge.name,
+            "w-8 h-8 rounded-full border border-gray-700/50 bg-gray-800/50 shrink-0 overflow-hidden block",
           );
-          if (badge.url) {
-            badgeLink.href = badge.url;
-            badgeLink.target = "_blank";
-            badgeLink.rel = "noopener noreferrer";
+          if (comment.authorUrl) {
+            avatarLink.href = comment.authorUrl;
+            avatarLink.target = "_blank";
+            avatarLink.rel = "noopener noreferrer";
           }
-          li.append(
-            frame,
-            badgeLink,
-            make(
-              "span",
-              "text-gray-500 text-sm shrink-0",
-              badge.xp == null ? "" : `· ${badge.xp.toLocaleString()} XP`,
-            ),
+          if (comment.avatar) {
+            const img = make("img", "w-full h-full object-cover");
+            img.src = comment.avatar;
+            img.alt = `${comment.author} avatar`;
+            img.width = 32;
+            img.height = 32;
+            img.loading = "lazy";
+            avatarLink.append(img);
+          }
+          const info = make("div", "min-w-0 flex-1");
+          const top = make("div", "flex items-baseline justify-between gap-2");
+          const author = make(
+            "a",
+            `text-[13px] font-semibold truncate ${linkClass}`,
+            comment.author,
           );
+          if (comment.authorUrl) {
+            author.href = comment.authorUrl;
+            author.target = "_blank";
+            author.rel = "noopener noreferrer";
+          }
+          const when = make(
+            "span",
+            "text-gray-500 text-xs shrink-0",
+            timeAgo(comment.time),
+          );
+          if (comment.time) {
+            when.title = new Date(comment.time).toLocaleString("en-US", {
+              dateStyle: "medium",
+              timeStyle: "short",
+              timeZone: "UTC",
+            });
+          }
+          top.append(author, when);
+          const text = make(
+            "p",
+            "text-gray-300 text-[13px] leading-snug line-clamp-2",
+          );
+          for (const part of comment.parts ?? []) {
+            if (part.type === "emoticon") {
+              const img = make(
+                "img",
+                "inline-block h-[18px] w-auto align-[-3px]",
+              );
+              img.src = part.src;
+              img.alt = part.alt ?? "";
+              img.loading = "lazy";
+              text.append(img);
+            } else if (part.text) {
+              text.append(document.createTextNode(part.text));
+            }
+          }
+          info.append(top, text);
+          li.append(avatarLink, info);
           list.append(li);
         }
         middle.append(list);
