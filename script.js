@@ -641,11 +641,12 @@ document.addEventListener("DOMContentLoaded", function () {
         console.warn("Koito call failed:", e);
         return null;
       });
-    const [stats, activity, artists, recent] = await Promise.all([
+    const [stats, activity, artists, recent, liked] = await Promise.all([
       soft(koitoCall("/stats?period=all_time")),
       soft(koitoCall("/listen-activity?range=30&step=day")),
       soft(koitoCall("/top/artists?period=week&limit=10")),
       soft(koitoCall("/listens?period=all_time&limit=6")),
+      soft(koitoCall("/liked/tracks?limit=1000")),
     ]);
     // Only days with listens count toward active days and the busiest day.
     const days = (activity?.activity ?? []).filter((d) => d.listens > 0);
@@ -674,6 +675,7 @@ document.addEventListener("DOMContentLoaded", function () {
           image: item.image,
         })) ?? null,
       recent: recent?.items ?? [],
+      likedIds: new Set((liked?.items ?? []).map((track) => track.id)),
     };
   };
 
@@ -709,6 +711,17 @@ document.addEventListener("DOMContentLoaded", function () {
     img.loading = "lazy";
     frame.replaceChildren(img);
   };
+  const heartIcon = () => {
+    const span = make(
+      "span",
+      "inline-flex items-center align-middle ml-1.5 text-lavender-400 shrink-0",
+    );
+    span.title = "Liked";
+    span.setAttribute("aria-label", "Liked");
+    span.innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
+    return span;
+  };
 
   // Links to a Koito web page (artist, track, ...) on the configured instance.
   const koitoLink = (path, className, text) => {
@@ -730,7 +743,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // One listen row: cover art (or an empty square), title, artist and time.
   // Multi-artist rows show every artist in full and drop the time, since the names need the room.
-  const recentItem = (listen) => {
+  const recentItem = (listen, likedIds) => {
     const track = listen.track;
     const multiArtist = track.artists.length > 1;
     const li = make("li", "flex items-center gap-4");
@@ -742,8 +755,18 @@ document.addEventListener("DOMContentLoaded", function () {
     const url = coverUrl(track.image);
     if (url) setCover(frame, url, `${track.title} cover`);
     const info = make("div", "min-w-0 flex-1");
-    const title = make("p", "text-[15px] font-semibold truncate");
-    title.append(koitoLink(`/track/${track.id}`, linkClass, track.title));
+    const title = make(
+      "p",
+      "text-[15px] font-semibold flex items-center gap-1.5",
+    );
+    title.append(
+      koitoLink(
+        `/track/${track.id}`,
+        `min-w-0 truncate ${linkClass}`,
+        track.title,
+      ),
+    );
+    if (likedIds?.has(track.id)) title.append(heartIcon());
     info.append(
       title,
       artistLinks(
@@ -909,7 +932,9 @@ document.addEventListener("DOMContentLoaded", function () {
         "Recent scrobbles",
       );
       const recentList = make("ul", "flex flex-col justify-between flex-1");
-      recentList.replaceChildren(...data.recent.map(recentItem));
+      recentList.replaceChildren(
+        ...data.recent.map((listen) => recentItem(listen, data.likedIds)),
+      );
       recentBox.append(recentHeading, recentList);
 
       box.replaceChildren(left, right, recentBox);
@@ -941,8 +966,18 @@ document.addEventListener("DOMContentLoaded", function () {
         );
 
         const info = make("div", "min-w-0 flex-1");
-        const title = make("p", "text-[15px] font-semibold truncate");
-        title.append(koitoLink(`/track/${track.id}`, linkClass, track.title));
+        const title = make(
+          "p",
+          "text-[15px] font-semibold flex items-center gap-1.5",
+        );
+        title.append(
+          koitoLink(
+            `/track/${track.id}`,
+            `min-w-0 truncate ${linkClass}`,
+            track.title,
+          ),
+        );
+        if (data.likedIds?.has(track.id)) title.append(heartIcon());
         info.append(
           title,
           artistLinks(track, "text-gray-400 text-sm truncate"),
@@ -1520,7 +1555,8 @@ document.addEventListener("DOMContentLoaded", function () {
               "flex items-center gap-1 text-gray-200 text-[12px] shrink-0 leading-none",
             );
             const icon = make("img", "w-3 h-3 opacity-80");
-            icon.src = "https://cdn.simpleicons.org/steam/ffffff";
+            icon.src =
+              "https://community.fastly.steamstatic.com/public/images/profile/achievement_trophy.svg";
             icon.alt = "";
             icon.width = 12;
             icon.height = 12;
@@ -1538,7 +1574,51 @@ document.addEventListener("DOMContentLoaded", function () {
         right.append(list);
       }
 
+      for (const col of [left, middle, right]) {
+        col.style.position = "relative";
+        col.style.zIndex = "2";
+      }
       box.replaceChildren(left, middle, right);
+      if (profile.backgroundVideo) {
+        box.style.position = "relative";
+        box.style.overflow = "hidden";
+        const video = document.createElement("video");
+        video.className = "steam-bg-video";
+        Object.assign(video.style, {
+          position: "absolute",
+          inset: "0",
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+          zIndex: "0",
+          pointerEvents: "none",
+        });
+        video.autoplay = true;
+        video.muted = true;
+        video.loop = true;
+        video.playsInline = true;
+        video.setAttribute("aria-hidden", "true");
+        if (profile.background) video.poster = profile.background;
+        const source = document.createElement("source");
+        source.src = profile.backgroundVideo;
+        source.type = /\.webm(\?|$)/i.test(profile.backgroundVideo)
+          ? "video/webm"
+          : "video/mp4";
+        video.append(source);
+        const overlay = make("div", "steam-bg-overlay");
+        Object.assign(overlay.style, {
+          position: "absolute",
+          inset: "0",
+          zIndex: "1",
+          pointerEvents: "none",
+          background:
+            "linear-gradient(135deg, rgba(15, 23, 42, 0.68), rgba(17, 24, 39, 0.78))",
+        });
+        overlay.setAttribute("aria-hidden", "true");
+        box.prepend(overlay);
+        box.prepend(video);
+        video.play().catch(() => {});
+      }
 
       // Show a trailing ellipsis only for comments clipped on the one line.
       measureComments();
