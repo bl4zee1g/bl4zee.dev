@@ -1455,18 +1455,38 @@ document.addEventListener("DOMContentLoaded", function () {
   setInterval(refreshNowPlaying, 5 * 1000);
   loadSteam();
   if (typeof EventSource !== "undefined") {
-    const steamEvents = new EventSource("/api/steam/events");
-    steamEvents.addEventListener("snapshot", (event) => {
-      try {
-        loadSteam(JSON.parse(event.data));
-      } catch (e) {
-        console.warn("Failed to parse Steam snapshot:", e);
+    let steamEvents = null;
+    let steamReconnectTimer = null;
+    const connectSteamEvents = () => {
+      steamEvents = new EventSource("/api/steam/events");
+      steamEvents.addEventListener("snapshot", (event) => {
+        try {
+          loadSteam(JSON.parse(event.data));
+        } catch (e) {
+          console.warn("Failed to parse Steam snapshot:", e);
+          steamShowError();
+        }
+      });
+      steamEvents.addEventListener("unavailable", () => steamShowError());
+      steamEvents.onerror = () => {
         steamShowError();
-      }
+        if (steamEvents) {
+          steamEvents.close();
+          steamEvents = null;
+        }
+        if (!steamReconnectTimer) {
+          steamReconnectTimer = window.setTimeout(() => {
+            steamReconnectTimer = null;
+            connectSteamEvents();
+          }, 3000);
+        }
+      };
+    };
+    connectSteamEvents();
+    window.addEventListener("pagehide", () => {
+      if (steamEvents) steamEvents.close();
+      if (steamReconnectTimer) window.clearTimeout(steamReconnectTimer);
     });
-    steamEvents.addEventListener("unavailable", () => steamShowError());
-    steamEvents.onerror = () => steamShowError();
-    window.addEventListener("pagehide", () => steamEvents.close());
   }
 
   Lanyard.init();
