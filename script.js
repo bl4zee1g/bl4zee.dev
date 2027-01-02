@@ -1229,7 +1229,7 @@ document.addEventListener("DOMContentLoaded", function () {
         head.append(playing);
       }
       const steamPillClass =
-        "flex w-full h-full min-h-[92px] flex-col items-center justify-center gap-1.5 rounded-xl border border-gray-700/50 bg-gray-800/40 px-2 py-2 text-center text-[12px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors";
+        "glass-card flex w-full h-full min-h-[92px] flex-col items-center justify-center gap-1.5 rounded-xl border border-gray-700/50 px-2 py-2 text-center text-[12px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors";
       const badge = data.featuredBadge;
       let badgeLink = null;
       if (badge) {
@@ -1522,7 +1522,7 @@ document.addEventListener("DOMContentLoaded", function () {
           const gameName = play.game ?? `App ${play.appId}`;
           const card = make(
             "a",
-            "steam-play-card group relative block w-full rounded-xl border border-gray-700/50 bg-gray-800/50 overflow-hidden hover:border-lavender-400/60 transition-colors",
+            "glass-card steam-play-card group relative block w-full rounded-xl border border-gray-700/50 overflow-hidden hover:border-lavender-400/60 transition-colors",
           );
           card.href = storeUrl;
           card.target = "_blank";

@@ -339,7 +339,9 @@ main {
   padding: 0.85rem 1.1rem;
   border-left: 3px solid var(--lavender-400);
   border-radius: 0 0.6rem 0.6rem 0;
-  background: rgba(139, 92, 246, 0.08);
+  background: var(--glass-card-bg);
+  backdrop-filter: var(--glass-card-filter);
+  -webkit-backdrop-filter: var(--glass-card-filter);
   color: var(--text-secondary);
   font-size: 0.95rem;
   line-height: 1.6;
@@ -416,7 +418,9 @@ a.status-card:hover {
   gap: 0rem;
   padding: 1.5rem;
   padding-bottom: 0rem;
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--glass-card-bg);
+  backdrop-filter: var(--glass-card-filter);
+  -webkit-backdrop-filter: var(--glass-card-filter);
   border-radius: 0.75rem;
   border: 1px solid rgba(139, 92, 246, 0.1);
   position: relative;
@@ -619,17 +623,14 @@ a.status-card:hover {
   align-items: center;
   gap: 1rem;
   padding: 1rem;
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--glass-card-bg);
+  backdrop-filter: var(--glass-card-filter);
+  -webkit-backdrop-filter: var(--glass-card-filter);
   border-radius: 0.75rem;
   border: 1px solid rgba(139, 92, 246, 0.1);
 }
 
 .activity-card.spotify {
-  background: linear-gradient(
-    135deg,
-    rgba(30, 215, 96, 0.1) 0%,
-    rgba(30, 215, 96, 0.05) 100%
-  );
   border-color: rgba(30, 215, 96, 0.2);
 }
 
