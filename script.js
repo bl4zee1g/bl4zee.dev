@@ -1517,10 +1517,16 @@ document.addEventListener("DOMContentLoaded", function () {
         if (mins < 60) return `${mins}m ago`;
         const hours = Math.floor(mins / 60);
         if (hours < 24) return `${hours}h ago`;
-        const days = Math.floor(hours / 24);
+        const then = new Date(ms);
+        const now = new Date();
+        const days = Math.round(
+          (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) -
+            Date.UTC(then.getFullYear(), then.getMonth(), then.getDate())) /
+            86400000,
+        );
         if (days === 1) return "yesterday";
         if (days < 7) return `${days} days ago`;
-        return new Date(ms).toLocaleDateString("en-US", {
+        return then.toLocaleDateString("en-US", {
           month: "short",
           day: "numeric",
           year: "numeric",
