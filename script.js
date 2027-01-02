@@ -1097,6 +1097,8 @@ document.addEventListener("DOMContentLoaded", function () {
   };
   // Steam: live snapshot from the homelab steambot API.
   let steamResizeObserver = null;
+  // Random horizontal slice for the narrow mobile profile-background crop.
+  const steamBgPosition = Math.round(Math.random() * 100);
   const steamShowError = () => {
     const box = document.getElementById("steam-stats");
     if (!box) return;
@@ -1140,14 +1142,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const stats = data.stats ?? {};
       const level = data.level ?? null;
       const levelBadge = data.levelBadge ?? null;
-      if (profile.background) {
-        box.style.backgroundImage = `linear-gradient(135deg, rgba(15, 23, 42, 0.72), rgba(17, 24, 39, 0.82)), url("${profile.background}")`;
-        box.style.backgroundSize = "cover";
-        box.style.backgroundPosition = "center";
-        box.style.backgroundRepeat = "no-repeat";
-      } else {
-        box.style.backgroundImage = "";
-      }
+      box.style.backgroundImage = "";
 
       // Left: profile and totals
       const left = make("div", "flex flex-col gap-4 min-w-0");
@@ -1233,13 +1228,12 @@ document.addEventListener("DOMContentLoaded", function () {
         playing.title = `Playing ${profile.currentGame}`;
         head.append(playing);
       }
+      const steamPillClass =
+        "flex w-full h-full min-h-[92px] flex-col items-center justify-center gap-1.5 rounded-xl border border-gray-700/50 bg-gray-800/40 px-2 py-2 text-center text-[12px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors";
       const badge = data.featuredBadge;
       let badgeLink = null;
       if (badge) {
-        badgeLink = make(
-          "a",
-          "flex w-full h-full min-h-[58px] items-center gap-2 rounded-xl border border-gray-700/50 bg-gray-800/40 px-2.5 py-2 text-[13px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
-        );
+        badgeLink = make("a", steamPillClass);
         if (badge.url) {
           badgeLink.href = badge.url;
           badgeLink.target = "_blank";
@@ -1247,29 +1241,24 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         badgeLink.title = "Featured badge";
         if (badge.icon) {
-          const img = make("img", "w-9 h-9 object-contain shrink-0 scale-[1.2]");
+          const img = make(
+            "img",
+            "w-12 h-12 object-contain shrink-0 scale-[1.15]",
+          );
           img.src = badge.icon;
           img.alt = `${badge.name} badge`;
-          img.width = 36;
-          img.height = 36;
+          img.width = 48;
+          img.height = 48;
           img.loading = "lazy";
           badgeLink.append(img);
         }
-        const badgeText = make(
-          "span",
-          "min-w-0 flex-1 flex flex-col justify-center leading-tight",
+        badgeLink.append(
+          make(
+            "span",
+            "min-w-0 w-full leading-tight line-clamp-2",
+            badge.name,
+          ),
         );
-        badgeText.append(make("span", "min-w-0 line-clamp-2", badge.name));
-        if (badge.xp != null) {
-          badgeText.append(
-            make(
-              "span",
-              "text-gray-500 text-[10px] mt-0.5 self-end whitespace-nowrap",
-              `${badge.xp.toLocaleString()} XP`,
-            ),
-          );
-        }
-        badgeLink.append(badgeText);
       }
       const statList = (rows) => {
         const dl = make("dl", "flex flex-1 flex-col justify-between gap-2");
@@ -1300,10 +1289,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const group = data.favoriteGroup;
       let groupLink = null;
       if (group) {
-        groupLink = make(
-          "a",
-          "flex w-full h-full min-h-[58px] items-center gap-2 rounded-xl border border-gray-700/50 bg-gray-800/40 px-2.5 py-2 text-[13px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
-        );
+        groupLink = make("a", steamPillClass);
         if (group.url) {
           groupLink.href = group.url;
           groupLink.target = "_blank";
@@ -1311,16 +1297,20 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         groupLink.title = `Favorite group: ${group.name}`;
         if (group.avatar) {
-          const img = make("img", "w-9 h-9 rounded-lg object-cover shrink-0");
+          const img = make("img", "w-12 h-12 rounded-lg object-cover shrink-0");
           img.src = group.avatar;
           img.alt = `${group.name} avatar`;
-          img.width = 36;
-          img.height = 36;
+          img.width = 48;
+          img.height = 48;
           img.loading = "lazy";
           groupLink.append(img);
         }
         groupLink.append(
-          make("span", "min-w-0 flex-1 leading-tight line-clamp-2", group.name),
+          make(
+            "span",
+            "min-w-0 w-full leading-tight line-clamp-2",
+            group.name,
+          ),
         );
       }
       if (badgeLink || groupLink) {
@@ -1490,6 +1480,15 @@ document.addEventListener("DOMContentLoaded", function () {
         );
         for (const comment of comments) list.append(commentItem(comment));
         middle.append(list);
+        const mobileAllComments = make(
+          "a",
+          "steam-mobile-allcomments",
+          "All comments →",
+        );
+        mobileAllComments.href = `${CONFIG.steamProfileUrl}/allcomments`;
+        mobileAllComments.target = "_blank";
+        mobileAllComments.rel = "noopener noreferrer";
+        middle.append(mobileAllComments);
       }
 
       // Right: recent plays
@@ -1599,59 +1598,65 @@ document.addEventListener("DOMContentLoaded", function () {
         col.style.zIndex = "2";
       }
       box.replaceChildren(left, middle, right);
-      if (profile.backgroundVideo) {
-        box.style.position = "relative";
-        box.style.overflow = "hidden";
-        const video = document.createElement("video");
-        video.className = "steam-bg-video";
-        Object.assign(video.style, {
-          position: "absolute",
-          inset: "0",
-          width: "100%",
-          height: "100%",
-          objectFit: "cover",
-          zIndex: "0",
-          pointerEvents: "none",
-        });
-        video.autoplay = true;
-        video.muted = true;
-        video.loop = true;
-        video.playsInline = true;
-        video.setAttribute("aria-hidden", "true");
-        if (profile.background) video.poster = profile.background;
-        const source = document.createElement("source");
-        source.src = profile.backgroundVideo;
-        source.type = /\.webm(\?|$)/i.test(profile.backgroundVideo)
-          ? "video/webm"
-          : "video/mp4";
-        video.append(source);
+      let bgLayer = null;
+      if (profile.background || profile.backgroundVideo) {
+        bgLayer = make("div", "steam-bg-layer");
+        bgLayer.style.setProperty("--steam-bg-x", `${steamBgPosition}%`);
+        bgLayer.setAttribute("aria-hidden", "true");
+        if (profile.background) {
+          bgLayer.style.backgroundImage = `url("${profile.background}")`;
+        }
+        if (profile.backgroundVideo) {
+          const video = document.createElement("video");
+          video.className = "steam-bg-video";
+          video.autoplay = true;
+          video.muted = true;
+          video.loop = true;
+          video.playsInline = true;
+          video.setAttribute("aria-hidden", "true");
+          if (profile.background) video.poster = profile.background;
+          const source = document.createElement("source");
+          source.src = profile.backgroundVideo;
+          source.type = /\.webm(\?|$)/i.test(profile.backgroundVideo)
+            ? "video/webm"
+            : "video/mp4";
+          video.append(source);
+          bgLayer.append(video);
+        }
         const overlay = make("div", "steam-bg-overlay");
-        Object.assign(overlay.style, {
-          position: "absolute",
-          inset: "0",
-          zIndex: "1",
-          pointerEvents: "none",
-          background:
-            "linear-gradient(135deg, rgba(15, 23, 42, 0.68), rgba(17, 24, 39, 0.78))",
-        });
         overlay.setAttribute("aria-hidden", "true");
-        box.prepend(overlay);
-        box.prepend(video);
-        video.play().catch(() => {});
+        bgLayer.append(overlay);
+        box.prepend(bgLayer);
+        const video = bgLayer.querySelector("video");
+        if (video) video.play().catch(() => {});
       }
 
-      // Show a trailing ellipsis only for comments clipped on the one line.
-      measureComments();
+      const syncSteamLayout = () => {
+        if (bgLayer) {
+          if (window.matchMedia("(max-width: 767px)").matches) {
+            const boxTop = box.getBoundingClientRect().top;
+            const commentsTop = middle.getBoundingClientRect().top;
+            bgLayer.style.setProperty(
+              "--steam-bg-height",
+              `${Math.max(0, commentsTop - boxTop)}px`,
+            );
+          } else {
+            bgLayer.style.removeProperty("--steam-bg-height");
+          }
+        }
+        measureComments();
+      };
+      syncSteamLayout();
       if (typeof requestAnimationFrame === "function") {
-        requestAnimationFrame(measureComments);
+        requestAnimationFrame(syncSteamLayout);
       }
-      window.setTimeout(measureComments, 100);
+      window.setTimeout(syncSteamLayout, 100);
       if (typeof ResizeObserver !== "undefined") {
         if (steamResizeObserver) steamResizeObserver.disconnect();
-        steamResizeObserver = new ResizeObserver(measureComments);
+        steamResizeObserver = new ResizeObserver(syncSteamLayout);
         steamResizeObserver.observe(box);
       } else {
-        window.addEventListener("resize", measureComments);
+        window.addEventListener("resize", syncSteamLayout);
       }
     } catch (e) {
       console.warn("Failed to load Steam data:", e);
