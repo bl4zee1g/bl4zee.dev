@@ -359,15 +359,16 @@ main {
 /* Uptime Kuma Status */
 .status-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
 }
 
 .status-card {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.35rem;
   padding: 0.75rem 1rem;
   background: var(--glass-card-bg);
   backdrop-filter: var(--glass-card-filter);
@@ -388,6 +389,8 @@ a.status-card:hover {
 }
 
 .status-card-name {
+  width: 100%;
+  text-align: center;
   font-weight: 600;
   min-width: 0;
   overflow: hidden;
@@ -395,11 +398,38 @@ a.status-card:hover {
   white-space: nowrap;
 }
 
-.status-card-badges {
+.status-card-meta {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.5rem;
-  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.status-card-state,
+.status-card-uptime {
+  white-space: nowrap;
+}
+
+.status-card-state.is-up,
+.status-card-uptime.is-up {
+  color: #4ade80;
+}
+
+.status-card-uptime.is-warn {
+  color: #facc15;
+}
+
+.status-card-state.is-down,
+.status-card-uptime.is-down {
+  color: #f87171;
+}
+
+.status-card-state.is-neutral,
+.status-card-uptime.is-neutral {
+  color: #9ca3af;
 }
 
 /* Discord Presence Styles */
@@ -743,32 +773,16 @@ a.status-card:hover {
   }
 
   .status-card {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-start;
-    gap: 0.375rem;
     min-width: 0;
     padding: 0.625rem 0.5rem;
   }
 
   .status-card-name {
-    width: 100%;
     font-size: 0.875rem;
   }
 
-  .status-card-badges {
-    width: 100%;
-    flex-wrap: nowrap;
-    justify-content: space-between;
-    gap: 0.125rem;
-  }
-
-  .status-card-badges img {
-    height: clamp(11px, 3.4vw, 13px);
-    width: auto;
-    min-width: 0;
-    flex-shrink: 1;
-    object-fit: contain;
+  .status-card-meta {
+    font-size: 0.7rem;
   }
 
   .discord-presence-container {

@@ -555,15 +555,39 @@ document.addEventListener("DOMContentLoaded", function () {
       return div.innerHTML;
     },
   };
-  // Status: monitor list comes from status.json (written by the homelab every 5 min)
-  // and each card's badges are served directly by Uptime Kuma.
-  const statusBadge = (src, alt) => {
-    const img = document.createElement("img");
-    img.src = src;
-    img.alt = alt;
-    img.height = 20;
-    img.loading = "lazy";
-    return img;
+  // Status: monitor list comes from status.json (written by the homelab every 5 min).
+  // Text status and uptime come from Uptime Kuma's SVG badge labels.
+  const badgeLabel = async (url) => {
+    try {
+      const res = await fetch(url, {
+        cache: "no-cache",
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const svg = await res.text();
+      const label =
+        svg.match(/aria-label="([^"]+)"/)?.[1] ??
+        svg.match(/<title>([^<]+)<\/title>/)?.[1] ??
+        "";
+      return label.replace(/&amp;/g, "&").trim();
+    } catch (e) {
+      console.warn("Failed to read status badge:", url, e);
+      return null;
+    }
+  };
+
+  const statusColorClass = (status) => {
+    if (/^up$/i.test(status)) return "is-up";
+    if (/^down$/i.test(status)) return "is-down";
+    return "is-neutral";
+  };
+
+  const uptimeColorClass = (uptime) => {
+    const pct = Number.parseFloat(uptime);
+    if (!Number.isFinite(pct)) return "is-neutral";
+    if (pct >= 99) return "is-up";
+    if (pct >= 95) return "is-warn";
+    return "is-down";
   };
 
   const createStatusCard = (monitor) => {
@@ -582,14 +606,31 @@ document.addEventListener("DOMContentLoaded", function () {
     name.className = "status-card-name";
     name.textContent = monitor.name;
 
-    const badges = document.createElement("div");
-    badges.className = "status-card-badges";
-    badges.append(
-      statusBadge(`${badgeBase}/status`, `${monitor.name} status`),
-      statusBadge(`${badgeBase}/uptime/24h`, `${monitor.name} 24h uptime`),
-    );
+    const meta = document.createElement("div");
+    meta.className = "status-card-meta";
+    const state = document.createElement("span");
+    state.className = "status-card-state is-neutral";
+    state.textContent = "…";
+    const uptime = document.createElement("span");
+    uptime.className = "status-card-uptime is-neutral";
+    uptime.textContent = "…";
+    meta.append(state, uptime);
+    card.append(name, meta);
 
-    card.append(name, badges);
+    Promise.all([
+      badgeLabel(`${badgeBase}/status`),
+      badgeLabel(`${badgeBase}/uptime/24h`),
+    ]).then(([statusLabel, uptimeLabel]) => {
+      const status =
+        statusLabel?.replace(/^Status:\s*/i, "").trim() || "Unknown";
+      const uptimeText =
+        uptimeLabel?.replace(/^Uptime \(24h\):\s*/i, "").trim() || "—";
+      state.textContent = status;
+      state.className = `status-card-state ${statusColorClass(status)}`;
+      uptime.textContent = uptimeText;
+      uptime.className = `status-card-uptime ${uptimeColorClass(uptimeText)}`;
+    });
+
     return card;
   };
 
