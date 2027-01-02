@@ -15,7 +15,7 @@
     />
     <meta property="og:type" content="website" />
     <link rel="icon" type="image/png" href="https://femboy.beauty/v4NFyy" />
-    <link rel="stylesheet" href="style.css?v=20270102c" />
+    <link rel="stylesheet" href="style.css?v=20270102d" />
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
       tailwind.config = {
@@ -342,7 +342,11 @@
           >
         </h2>
         <div
-          class="glass-card rounded-2xl border border-gray-700/50 p-8"
+          class="bg-gradient-to-br from-gray-800/50 to-gray-900/50 backdrop-blur-xl rounded-2xl border border-gray-700/50 p-8"
+          style="
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+          "
         >
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             <div class="text-center">
@@ -418,10 +422,7 @@
 
       <section class="mb-16">
         <h2 class="text-3xl font-display font-bold mb-8 flex items-center">
-          <span
-            class="inline-block w-7 h-7 mr-3 bg-lavender-400"
-            style="mask-image:url('https://bl4z.ee/raw/BvvPUR.svg'); mask-size:contain; mask-repeat:no-repeat; -webkit-mask-image:url('https://bl4z.ee/raw/BvvPUR.svg'); -webkit-mask-size:contain; -webkit-mask-repeat:no-repeat"
-          ></span>
+          <span class="kebab-icon-mask"></span>
           <span
             class="bg-clip-text text-transparent bg-gradient-to-r from-lavender-300 to-pastel-purple-300"
             >Scrobbles</span
@@ -429,7 +430,7 @@
         </h2>
         <div
           id="listening-stats"
-          class="glass-card grid md:grid-cols-3 gap-4 sm:gap-8 rounded-2xl border border-gray-700/50 p-4 sm:p-8 text-left"
+          class="grid md:grid-cols-3 gap-4 sm:gap-8 bg-gradient-to-br from-gray-800/50 to-gray-900/50 backdrop-blur-xl rounded-2xl border border-gray-700/50 p-4 sm:p-8 text-left"
         ></div>
         <p class="text-center mt-3">
           <a
@@ -465,7 +466,7 @@
         </h2>
         <div
           id="steam-stats"
-          class="glass-card grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1.35fr)] gap-6 sm:gap-8 rounded-2xl border border-gray-700/50 p-4 sm:p-8 text-left"
+          class="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1.35fr)] gap-6 sm:gap-8 bg-gradient-to-br from-gray-800/50 to-gray-900/50 backdrop-blur-xl rounded-2xl border border-gray-700/50 p-4 sm:p-8 text-left"
         ></div>
         <p class="text-center mt-3">
           <a
@@ -556,6 +557,6 @@
 
     <script src="galaxy.js" defer></script>
     <script src="oneko.js?v=20270101a" defer></script>
-    <script src="script.js?v=20270102e" defer></script>
+    <script src="script.js?v=20270102f" defer></script>
   </body>
 </html>

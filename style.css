@@ -20,12 +20,6 @@
   --card-border: rgba(139, 92, 246, 0.1);
   --card-border-hover: rgba(139, 92, 246, 0.3);
   --card-shadow-hover: rgba(139, 92, 246, 0.2);
-  --glass-card-bg: linear-gradient(
-    135deg,
-    rgba(30, 41, 59, 0.8) 0%,
-    rgba(17, 24, 39, 0.8) 100%
-  );
-  --glass-card-filter: blur(20px) saturate(180%);
 
   --icon-bg-start: rgba(139, 92, 246, 0.2);
   --icon-bg-end: rgba(168, 85, 247, 0.2);
@@ -87,6 +81,17 @@ body {
 main {
   position: relative;
   z-index: 1;
+}
+
+/* Kebab mask icon */
+.kebab-icon-mask {
+  display: inline-block;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-right: 0.75rem;
+  background-color: var(--lavender-400);
+  -webkit-mask: url("https://bl4z.ee/raw/BvvPUR.svg") center / contain no-repeat;
+  mask: url("https://bl4z.ee/raw/BvvPUR.svg") center / contain no-repeat;
 }
 
 /* Steam level badge */
@@ -163,21 +168,13 @@ main {
   flex: 0 0 280px;
 }
 
-.glass-card {
-  background: var(--glass-card-bg);
-  backdrop-filter: var(--glass-card-filter);
-  -webkit-backdrop-filter: var(--glass-card-filter);
-}
-
 /* Social Cards */
 .social-card {
   display: flex;
   align-items: center;
   gap: 1rem;
   padding: 1.5rem;
-  background: var(--glass-card-bg);
-  backdrop-filter: var(--glass-card-filter);
-  -webkit-backdrop-filter: var(--glass-card-filter);
+  background: var(--card-bg);
   border: 1px solid var(--card-border);
   border-radius: 1rem;
   transition: all 0.3s ease;
@@ -186,6 +183,7 @@ main {
 }
 
 .social-card:hover {
+  background: var(--card-bg-hover);
   border-color: var(--card-border-hover);
   transform: translateY(-2px);
   box-shadow: 0 10px 25px -5px var(--card-shadow-hover);
@@ -339,9 +337,7 @@ main {
   padding: 0.85rem 1.1rem;
   border-left: 3px solid var(--lavender-400);
   border-radius: 0 0.6rem 0.6rem 0;
-  background: var(--glass-card-bg);
-  backdrop-filter: var(--glass-card-filter);
-  -webkit-backdrop-filter: var(--glass-card-filter);
+  background: rgba(139, 92, 246, 0.08);
   color: var(--text-secondary);
   font-size: 0.95rem;
   line-height: 1.6;
@@ -360,9 +356,7 @@ main {
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  background: var(--glass-card-bg);
-  backdrop-filter: var(--glass-card-filter);
-  -webkit-backdrop-filter: var(--glass-card-filter);
+  background: rgba(30, 41, 59, 0.6);
   border: 1px solid var(--card-border);
   border-radius: 0.75rem;
 }
@@ -395,9 +389,13 @@ a.status-card:hover {
 
 /* Discord Presence Styles */
 .discord-presence-container {
-  background: var(--glass-card-bg);
-  backdrop-filter: var(--glass-card-filter);
-  -webkit-backdrop-filter: var(--glass-card-filter);
+  background: linear-gradient(
+    135deg,
+    rgba(30, 41, 59, 0.8) 0%,
+    rgba(17, 24, 39, 0.8) 100%
+  );
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
   border-radius: 1rem;
   border: 1px solid var(--card-border);
   padding: 1.5rem;
@@ -418,9 +416,7 @@ a.status-card:hover {
   gap: 0rem;
   padding: 1.5rem;
   padding-bottom: 0rem;
-  background: var(--glass-card-bg);
-  backdrop-filter: var(--glass-card-filter);
-  -webkit-backdrop-filter: var(--glass-card-filter);
+  background: rgba(0, 0, 0, 0.2);
   border-radius: 0.75rem;
   border: 1px solid rgba(139, 92, 246, 0.1);
   position: relative;
@@ -623,14 +619,17 @@ a.status-card:hover {
   align-items: center;
   gap: 1rem;
   padding: 1rem;
-  background: var(--glass-card-bg);
-  backdrop-filter: var(--glass-card-filter);
-  -webkit-backdrop-filter: var(--glass-card-filter);
+  background: rgba(0, 0, 0, 0.2);
   border-radius: 0.75rem;
   border: 1px solid rgba(139, 92, 246, 0.1);
 }
 
 .activity-card.spotify {
+  background: linear-gradient(
+    135deg,
+    rgba(30, 215, 96, 0.1) 0%,
+    rgba(30, 215, 96, 0.05) 100%
+  );
   border-color: rgba(30, 215, 96, 0.2);
 }
 

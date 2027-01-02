@@ -5,7 +5,7 @@ const CONFIG = {
   revealThreshold: 0.1,
   discordUserId: "502866937617973260",
   statusPageUrl: "https://status.bl4zee.dev",
-  koitoUrl: "https://kebab.bl4zee.dev",
+  kebabUrl: "https://kebab.bl4zee.dev",
   scrobbleUser: "bl4zee",
   scrobbleAvatar: "https://bl4z.ee/u/jorBDR.webp",
   steamProfileUrl: "https://steamcommunity.com/id/bl4zee1g",
@@ -18,7 +18,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Reveal Animations using IntersectionObserver
   const revealCallback = (entries, observer) => {
-    entries.forEach((entry, index) => {
+    entries.forEach((entry) => {
       if (entry.isIntersecting) {
         const element = entry.target;
         const delay = element.dataset.delay || 0;
@@ -40,7 +40,7 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 
   const cards = document.querySelectorAll(
-    ".social-card, .project-card, .text-center, .homelab-figure, .status-grid",
+    ".social-card, .text-center, .homelab-figure, .status-grid",
   );
   cards.forEach((card, index) => {
     card.style.opacity = "0";
@@ -231,6 +231,7 @@ document.addEventListener("DOMContentLoaded", function () {
     currentData: null,
     bannerUrl: null,
     profileEffects: null,
+    themeColor: null,
 
     init() {
       this.connect();
@@ -614,13 +615,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
   loadStatus();
 
-  // Listening data from my self-hosted Koito instance, fetched in the browser.
-  // Public web reads need no token; the instance must allow this origin via KOITO_CORS_ALLOWED_ORIGINS.
-  const KOITO_API = `${CONFIG.koitoUrl}/apis/web/v1`;
-  // Koito serves this image ID for tracks with no artwork.
+  // Listening data from my self-hosted Kebab instance, fetched in the browser.
+  // Public web reads need no token; the instance must allow this origin via KEBAB_CORS_ALLOWED_ORIGINS.
+  const KEBAB_API = `${CONFIG.kebabUrl}/apis/web/v1`;
+  // Kebab serves this image ID for tracks with no artwork.
   const NO_IMAGE_ID = "00000000-0000-0000-0000-000000000000";
-  const koitoCall = async (path) => {
-    const res = await fetch(`${KOITO_API}${path}`, {
+  const kebabCall = async (path) => {
+    const res = await fetch(`${KEBAB_API}${path}`, {
       signal: AbortSignal.timeout(10 * 1000),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -638,15 +639,15 @@ document.addEventListener("DOMContentLoaded", function () {
     // A failed or timed-out call empties only its own section instead of blocking the panel.
     const soft = (call) =>
       call.catch((e) => {
-        console.warn("Koito call failed:", e);
+        console.warn("Kebab call failed:", e);
         return null;
       });
     const [stats, activity, artists, recent, liked] = await Promise.all([
-      soft(koitoCall("/stats?period=all_time")),
-      soft(koitoCall("/listen-activity?range=30&step=day")),
-      soft(koitoCall("/top/artists?period=week&limit=10")),
-      soft(koitoCall("/listens?period=all_time&limit=6")),
-      soft(koitoCall("/liked/tracks?limit=1000")),
+      soft(kebabCall("/stats?period=all_time")),
+      soft(kebabCall("/listen-activity?range=30&step=day")),
+      soft(kebabCall("/top/artists?period=week&limit=10")),
+      soft(kebabCall("/listens?period=all_time&limit=6")),
+      soft(kebabCall("/liked/tracks?limit=1000")),
     ]);
     // Only days with listens count toward active days and the busiest day.
     const days = (activity?.activity ?? []).filter((d) => d.listens > 0);
@@ -697,10 +698,10 @@ document.addEventListener("DOMContentLoaded", function () {
     return dl;
   };
 
-  // Koito image paths are relative to the instance. Placeholder IDs mean no artwork.
+  // Kebab image paths are relative to the instance. Placeholder IDs mean no artwork.
   const coverUrl = (image) =>
     image?.small && !image.small.includes(NO_IMAGE_ID)
-      ? `${CONFIG.koitoUrl}${image.small}`
+      ? `${CONFIG.kebabUrl}${image.small}`
       : null;
   const setCover = (frame, url, alt) => {
     const img = make("img", "w-full h-full object-cover");
@@ -723,10 +724,10 @@ document.addEventListener("DOMContentLoaded", function () {
     return span;
   };
 
-  // Links to a Koito web page (artist, track, ...) on the configured instance.
-  const koitoLink = (path, className, text) => {
+  // Links to a Kebab web page (artist, track, ...) on the configured instance.
+  const kebabLink = (path, className, text) => {
     const a = make("a", className, text);
-    a.href = `${CONFIG.koitoUrl}${path}`;
+    a.href = `${CONFIG.kebabUrl}${path}`;
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     return a;
@@ -736,7 +737,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const p = make("p", className);
     track.artists.forEach((artist, i) => {
       if (i) p.append(", ");
-      p.append(koitoLink(`/artist/${artist.id}`, linkClass, artist.name));
+      p.append(kebabLink(`/artist/${artist.id}`, linkClass, artist.name));
     });
     return p;
   };
@@ -760,7 +761,7 @@ document.addEventListener("DOMContentLoaded", function () {
       "text-[15px] font-semibold flex items-center gap-1.5",
     );
     title.append(
-      koitoLink(
+      kebabLink(
         `/track/${track.id}`,
         `min-w-0 truncate ${linkClass}`,
         track.title,
@@ -837,12 +838,12 @@ document.addEventListener("DOMContentLoaded", function () {
         "font-display font-bold text-2xl hover:text-lavender-400 transition-colors",
         CONFIG.scrobbleUser,
       );
-      name.href = CONFIG.koitoUrl;
+      name.href = CONFIG.kebabUrl;
       name.target = "_blank";
       name.rel = "noopener noreferrer";
       const subtitle =
         data.currentStreak == null
-          ? "on Koito"
+          ? "on Kebab"
           : `on a ${data.currentStreak} day listening streak`;
       names.append(name, make("p", "text-gray-400", subtitle));
       header.append(avatar, names);
@@ -887,7 +888,7 @@ document.addEventListener("DOMContentLoaded", function () {
           make(
             "p",
             "text-gray-400",
-            "Top artists aren't available from Koito right now.",
+            "Top artists aren't available from Kebab right now.",
           ),
         );
       } else if (data.topArtists.length === 0) {
@@ -905,7 +906,7 @@ document.addEventListener("DOMContentLoaded", function () {
           );
           const url = coverUrl(artist.image);
           if (url) setCover(frame, url, `${artist.name} artwork`);
-          const name = koitoLink(
+          const name = kebabLink(
             `/artist/${artist.id}`,
             `min-w-0 flex-1 truncate ${linkClass}`,
             artist.name,
@@ -971,7 +972,7 @@ document.addEventListener("DOMContentLoaded", function () {
           "text-[15px] font-semibold flex items-center gap-1.5",
         );
         title.append(
-          koitoLink(
+          kebabLink(
             `/track/${track.id}`,
             `min-w-0 truncate ${linkClass}`,
             track.title,
@@ -1020,7 +1021,7 @@ document.addEventListener("DOMContentLoaded", function () {
       progressTimer = setInterval(updateProgress, 1000);
       renderNowPlaying(np);
     } catch (e) {
-      console.warn("Failed to load Koito data:", e);
+      console.warn("Failed to load Kebab data:", e);
       box.replaceChildren(
         make("p", "text-gray-400", "Listening stats unavailable right now."),
       );
@@ -1031,7 +1032,7 @@ document.addEventListener("DOMContentLoaded", function () {
   const refreshNowPlaying = async (force = false) => {
     let np;
     try {
-      np = await koitoCall("/now-playing");
+      np = await kebabCall("/now-playing");
     } catch (e) {
       // Treat a failed poll as nothing playing, so the first render still happens.
       console.warn("Failed to load now playing:", e);
@@ -1049,7 +1050,7 @@ document.addEventListener("DOMContentLoaded", function () {
   let listeningReconnectTimer = null;
   const connectListeningSocket = () => {
     clearTimeout(listeningReconnectTimer);
-    const url = `${CONFIG.koitoUrl.replace(/^http/, "ws")}/apis/web/v1/socket`;
+    const url = `${CONFIG.kebabUrl.replace(/^http/, "ws")}/apis/web/v1/socket`;
     try {
       listeningSocket = new WebSocket(url);
     } catch (e) {
@@ -1102,7 +1103,6 @@ document.addEventListener("DOMContentLoaded", function () {
   const steamShowError = () => {
     const box = document.getElementById("steam-stats");
     if (!box) return;
-    box.style.backgroundImage = "";
     box.replaceChildren(
       make(
         "p",
@@ -1142,7 +1142,6 @@ document.addEventListener("DOMContentLoaded", function () {
       const stats = data.stats ?? {};
       const level = data.level ?? null;
       const levelBadge = data.levelBadge ?? null;
-      box.style.backgroundImage = "";
 
       // Left: profile and totals
       const left = make("div", "flex flex-col gap-4 min-w-0");
@@ -1229,7 +1228,7 @@ document.addEventListener("DOMContentLoaded", function () {
         head.append(playing);
       }
       const steamPillClass =
-        "glass-card flex w-full h-full min-h-[96px] flex-col items-center justify-center gap-1 rounded-xl border border-gray-700/50 px-1.5 py-1 text-center text-[12px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors";
+        "flex w-full h-full min-h-[96px] flex-col items-center justify-center gap-1 rounded-xl border border-gray-700/50 bg-gray-800/40 px-1.5 py-1 text-center text-[12px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors";
       const badge = data.featuredBadge;
       let badgeLink = null;
       if (badge) {
@@ -1510,6 +1509,23 @@ document.addEventListener("DOMContentLoaded", function () {
           maximumFractionDigits: 1,
         })} hrs`;
       };
+      const lastPlayedLabel = (iso) => {
+        const ms = Date.parse(iso);
+        if (!Number.isFinite(ms)) return null;
+        const mins = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+        if (mins < 1) return "just now";
+        if (mins < 60) return `${mins}m ago`;
+        const hours = Math.floor(mins / 60);
+        if (hours < 24) return `${hours}h ago`;
+        const days = Math.floor(hours / 24);
+        if (days === 1) return "yesterday";
+        if (days < 7) return `${days} days ago`;
+        return new Date(ms).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        });
+      };
       const plays = data.recentPlays ?? [];
       if (!plays.length) {
         right.append(
@@ -1522,7 +1538,7 @@ document.addEventListener("DOMContentLoaded", function () {
           const gameName = play.game ?? `App ${play.appId}`;
           const card = make(
             "a",
-            "glass-card steam-play-card group relative block w-full rounded-xl border border-gray-700/50 overflow-hidden hover:border-lavender-400/60 transition-colors",
+            "steam-play-card group relative block w-full rounded-xl border border-gray-700/50 bg-gray-800/50 overflow-hidden hover:border-lavender-400/60 transition-colors",
           );
           card.href = storeUrl;
           card.target = "_blank";
@@ -1555,18 +1571,29 @@ document.addEventListener("DOMContentLoaded", function () {
               gameName,
             ),
           );
+          const lastPlayed = lastPlayedLabel(play.lastPlayedAt);
           const recent = playtime(play.playtime2Weeks);
           const total = playtime(play.playtimeForever);
           const meta = [
+            lastPlayed,
             recent == null ? null : `${recent} last 2 weeks`,
             total == null ? null : `${total} total`,
           ]
             .filter(Boolean)
             .join(" · ");
           const metaRow = make("div", "flex items-end justify-between gap-2");
-          metaRow.append(
-            make("p", "text-gray-300 text-[13px] truncate min-w-0", meta),
+          const metaText = make(
+            "p",
+            "text-gray-300 text-[13px] truncate min-w-0",
+            meta,
           );
+          if (play.lastPlayedAt) {
+            metaText.title = `Last played ${new Date(play.lastPlayedAt).toLocaleString(
+              "en-US",
+              { dateStyle: "medium", timeStyle: "short" },
+            )}`;
+          }
+          metaRow.append(metaText);
           const achievements = play.achievements;
           if (achievements && achievements.total > 0) {
             const ach = make(
