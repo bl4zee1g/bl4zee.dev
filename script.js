@@ -1150,7 +1150,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
 
       // Left: profile and totals
-      const left = make("div", "flex flex-col gap-4");
+      const left = make("div", "flex flex-col gap-4 min-w-0");
       const header = make("div", "flex items-center gap-5");
       const avatarWrap = make("div", "relative w-20 h-20 shrink-0");
       const avatar = make(
@@ -1234,12 +1234,11 @@ document.addEventListener("DOMContentLoaded", function () {
         head.append(playing);
       }
       const badge = data.featuredBadge;
+      let badgeLink = null;
       if (badge) {
-        const badgeLink = make(
+        badgeLink = make(
           "a",
-          `flex w-full items-center gap-3 ${
-            profile.currentGame ? "mt-2" : "mt-3"
-          } rounded-xl border border-gray-700/50 bg-gray-800/40 px-3 py-2.5 text-base text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors`,
+          "flex w-full h-full min-h-[58px] items-center gap-2 rounded-xl border border-gray-700/50 bg-gray-800/40 px-2.5 py-2 text-[13px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
         );
         if (badge.url) {
           badgeLink.href = badge.url;
@@ -1256,17 +1255,21 @@ document.addEventListener("DOMContentLoaded", function () {
           img.loading = "lazy";
           badgeLink.append(img);
         }
-        badgeLink.append(make("span", "min-w-0 truncate", badge.name));
+        const badgeText = make(
+          "span",
+          "min-w-0 flex-1 flex flex-col justify-center leading-tight",
+        );
+        badgeText.append(make("span", "min-w-0 line-clamp-2", badge.name));
         if (badge.xp != null) {
-          badgeLink.append(
+          badgeText.append(
             make(
               "span",
-              "text-gray-500 text-xs shrink-0 ml-auto",
+              "text-gray-500 text-[10px] mt-0.5 self-end whitespace-nowrap",
               `${badge.xp.toLocaleString()} XP`,
             ),
           );
         }
-        head.append(badgeLink);
+        badgeLink.append(badgeText);
       }
       const statList = (rows) => {
         const dl = make("dl", "flex flex-1 flex-col justify-between gap-2");
@@ -1295,10 +1298,11 @@ document.addEventListener("DOMContentLoaded", function () {
         return dl;
       };
       const group = data.favoriteGroup;
+      let groupLink = null;
       if (group) {
-        const groupLink = make(
+        groupLink = make(
           "a",
-          "flex w-full items-center gap-3 mt-2 rounded-xl border border-gray-700/50 bg-gray-800/40 px-3 py-2.5 text-[15px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
+          "flex w-full h-full min-h-[58px] items-center gap-2 rounded-xl border border-gray-700/50 bg-gray-800/40 px-2.5 py-2 text-[13px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors",
         );
         if (group.url) {
           groupLink.href = group.url;
@@ -1315,8 +1319,20 @@ document.addEventListener("DOMContentLoaded", function () {
           img.loading = "lazy";
           groupLink.append(img);
         }
-        groupLink.append(make("span", "min-w-0 truncate", group.name));
-        head.append(groupLink);
+        groupLink.append(
+          make("span", "min-w-0 flex-1 leading-tight line-clamp-2", group.name),
+        );
+      }
+      if (badgeLink || groupLink) {
+        const pills = make(
+          "div",
+          `${
+            badgeLink && groupLink ? "grid grid-cols-2" : "grid grid-cols-1"
+          } gap-2 items-stretch ${profile.currentGame ? "mt-2" : "mt-3"}`,
+        );
+        if (badgeLink) pills.append(badgeLink);
+        if (groupLink) pills.append(groupLink);
+        head.append(pills);
       }
       const profileUrl = (path) => `${CONFIG.steamProfileUrl}${path}`;
       left.append(
@@ -1352,7 +1368,7 @@ document.addEventListener("DOMContentLoaded", function () {
           timeZone: "UTC",
         });
       };
-      const middle = make("div", "flex flex-col");
+      const middle = make("div", "flex flex-col min-w-0");
       const comments = data.comments ?? [];
       const commentsHeading = make(
         "div",
@@ -1371,10 +1387,14 @@ document.addEventListener("DOMContentLoaded", function () {
       middle.append(commentsHeading);
       const truncWatches = [];
       const measureComments = () => {
-        for (const item of truncWatches) item.more.classList.add("hidden");
+        for (const item of truncWatches) {
+          item.more.classList.add("hidden");
+          item.text.classList.remove("steam-comment-fade");
+        }
         for (const item of truncWatches) {
           if (item.text.scrollWidth > item.text.clientWidth + 1) {
             item.more.classList.remove("hidden");
+            item.text.classList.add("steam-comment-fade");
           }
         }
       };
@@ -1428,10 +1448,10 @@ document.addEventListener("DOMContentLoaded", function () {
           });
         }
         top.append(author, when);
-        const textRow = make("div", "flex items-baseline gap-1 min-w-0");
+        const textRow = make("div", "flex items-center gap-1 min-w-0");
         const text = make(
           "p",
-          "text-gray-300 text-[13px] leading-snug overflow-hidden whitespace-nowrap min-w-0",
+          "text-gray-300 text-[13px] leading-snug overflow-hidden whitespace-nowrap min-w-0 flex-1",
         );
         for (const part of comment.parts ?? []) {
           if (part.type === "emoticon") {
@@ -1503,7 +1523,7 @@ document.addEventListener("DOMContentLoaded", function () {
           const gameName = play.game ?? `App ${play.appId}`;
           const card = make(
             "a",
-            "group relative block w-full h-[112px] rounded-xl border border-gray-700/50 bg-gray-800/50 overflow-hidden hover:border-lavender-400/60 transition-colors",
+            "steam-play-card group relative block w-full rounded-xl border border-gray-700/50 bg-gray-800/50 overflow-hidden hover:border-lavender-400/60 transition-colors",
           );
           card.href = storeUrl;
           card.target = "_blank";

@@ -715,6 +715,15 @@ a.status-card:hover {
 
 /* Responsive Design */
 @media (max-width: 640px) {
+  .discord-presence-container {
+    padding: 0.875rem;
+  }
+
+  .discord-profile-card {
+    padding: 0.875rem;
+    padding-bottom: 0;
+  }
+
   .discord-activities {
     width: 100%;
   }
@@ -722,7 +731,7 @@ a.status-card:hover {
   .activity-card {
     flex-direction: column;
     text-align: center;
-    padding: 1rem;
+    padding: 0.875rem;
   }
 
   .activity-image {
@@ -743,5 +752,28 @@ a.status-card:hover {
   .profile-avatar {
     width: 100px;
     height: 100px;
+  }
+}
+
+/* Steam comment truncation fade */
+.steam-comment-fade {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    black calc(100% - 20px),
+    transparent
+  );
+  mask-image: linear-gradient(to right, black calc(100% - 20px), transparent);
+}
+
+/* Steam recent play banners */
+.steam-play-card {
+  height: 112px;
+}
+
+@media (max-width: 767px) {
+  .steam-play-card {
+    height: auto;
+    max-height: 200px;
+    aspect-ratio: 460 / 215;
   }
 }
