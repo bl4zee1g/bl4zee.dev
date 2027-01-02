@@ -1229,7 +1229,7 @@ document.addEventListener("DOMContentLoaded", function () {
         head.append(playing);
       }
       const steamPillClass =
-        "glass-card flex w-full h-full min-h-[92px] flex-col items-center justify-center gap-1.5 rounded-xl border border-gray-700/50 px-2 py-2 text-center text-[12px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors";
+        "glass-card flex w-full h-full min-h-[96px] flex-col items-center justify-center gap-1 rounded-xl border border-gray-700/50 px-1.5 py-1 text-center text-[12px] text-gray-200 hover:border-lavender-400/50 hover:text-lavender-400 transition-colors";
       const badge = data.featuredBadge;
       let badgeLink = null;
       if (badge) {
@@ -1243,12 +1243,12 @@ document.addEventListener("DOMContentLoaded", function () {
         if (badge.icon) {
           const img = make(
             "img",
-            "w-12 h-12 object-contain shrink-0 scale-[1.15]",
+            "w-14 h-14 object-contain shrink-0 scale-[1.15]",
           );
           img.src = badge.icon;
           img.alt = `${badge.name} badge`;
-          img.width = 48;
-          img.height = 48;
+          img.width = 56;
+          img.height = 56;
           img.loading = "lazy";
           badgeLink.append(img);
         }
@@ -1297,11 +1297,11 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         groupLink.title = `Favorite group: ${group.name}`;
         if (group.avatar) {
-          const img = make("img", "w-12 h-12 rounded-lg object-cover shrink-0");
+          const img = make("img", "w-14 h-14 rounded-lg object-cover shrink-0");
           img.src = group.avatar;
           img.alt = `${group.name} avatar`;
-          img.width = 48;
-          img.height = 48;
+          img.width = 56;
+          img.height = 56;
           img.loading = "lazy";
           groupLink.append(img);
         }
